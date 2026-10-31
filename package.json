@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test tests/googleMapsRoutes.test.mjs tests/serviceRequestRoutesIntegration.test.mjs tests/serviceRequestAccess.test.mjs tests/demandEmailLink.test.mjs tests/managementReportFilters.test.mjs tests/optionalCompletionPhotos.test.mjs",
+    "test": "node --test tests/googleMapsRoutes.test.mjs tests/serviceRequestRoutesIntegration.test.mjs tests/serviceRequestAccess.test.mjs tests/demandEmailLink.test.mjs tests/managementReportFilters.test.mjs tests/optionalCompletionPhotos.test.mjs tests/municipalityState.test.mjs tests/executorPriority.test.mjs",
     "lint": "eslint",
     "typecheck": "tsc --noEmit"
   },

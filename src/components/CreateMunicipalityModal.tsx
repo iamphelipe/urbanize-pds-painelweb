@@ -1,6 +1,8 @@
 "use client";
 
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { BRAZILIAN_STATES } from "@/constants/brazilianStates";
+import { municipalityCreateSchema } from "@/validators/apiValidator";
 
 import { useState } from "react";
 
@@ -44,7 +46,12 @@ function MunicipalityModalContent({
   municipality = null,
 }: Omit<MunicipalityModalProps, "open">) {
   const [name, setName] = useState(municipality?.name ?? "");
-  const [state, setState] = useState(municipality?.state ?? "");
+  const [state, setState] = useState(() => {
+    const savedState = municipality?.state.trim().toUpperCase() ?? "";
+    return BRAZILIAN_STATES.some((code) => code === savedState)
+      ? savedState
+      : "";
+  });
   const [error, setError] = useState("");
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -63,15 +70,14 @@ function MunicipalityModalContent({
         return;
       }
 
-      if (state.trim().length !== 2) {
-        setError("Informe a sigla do estado com 2 letras.");
+      const parsed = municipalityCreateSchema.safeParse({ name, state });
+
+      if (!parsed.success) {
+        setError(parsed.error.issues[0]?.message ?? "Dados inválidos.");
         return;
       }
 
-      await onSubmit({
-        name: name.trim(),
-        state: state.trim().toUpperCase(),
-      });
+      await onSubmit(parsed.data);
     } catch (error) {
       setError(
         error instanceof Error
@@ -130,19 +136,23 @@ function MunicipalityModalContent({
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-semibold text-slate-700">
-              Estado
+            <label htmlFor="municipality-state" className="mb-1 block text-sm font-semibold text-slate-700">
+              Estado (UF)
             </label>
 
-            <input
+            <select
+              id="municipality-state"
               value={state}
-              onChange={(event) =>
-                setState(event.target.value.toUpperCase().slice(0, 2))
-              }
+              onChange={(event) => setState(event.target.value)}
               disabled={loading}
-              placeholder="Ex: GO"
+              required
               className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100 disabled:opacity-60"
-            />
+            >
+              <option value="" disabled>Selecione a UF</option>
+              {BRAZILIAN_STATES.map((code) => (
+                <option key={code} value={code}>{code}</option>
+              ))}
+            </select>
           </div>
 
           {error && (
