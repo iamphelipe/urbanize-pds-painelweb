@@ -1,4 +1,11 @@
 import { z } from "zod";
+import { BRAZILIAN_STATES } from "../constants/brazilianStates";
+
+const municipalityStateSchema = z.string().trim().toUpperCase().pipe(
+  z.enum(BRAZILIAN_STATES, {
+    error: "UF inválida. Selecione um estado brasileiro ou o Distrito Federal.",
+  }),
+);
 
 export const uuidSchema = z.string().uuid();
 
@@ -76,13 +83,13 @@ export const userUpdateSchema = z.object({
 
 export const municipalityCreateSchema = z.object({
   name: z.string().trim().min(2).max(120),
-  state: z.string().trim().length(2).toUpperCase(),
+  state: municipalityStateSchema,
 });
 
 export const municipalityPayloadSchema = z
   .object({
     name: z.string().trim().min(2).max(120).optional(),
-    state: z.string().trim().length(2).toUpperCase().optional(),
+    state: municipalityStateSchema.optional(),
     status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
   })
   .refine((data) => data.name || data.state || data.status, {

@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { getAuthenticatedMediaUrl } from "@/lib/mediaUrl";
+import { serviceRequestPriorityLabels } from "@/lib/serviceRequestMap";
 import {
   getServiceRequestStatusLabel,
   getServiceRequestStatusStyle,
@@ -282,13 +283,19 @@ export default function AssignedRequestDetailsPage({ params }: PageProps) {
       </Link>
 
       <section className="rounded-3xl bg-gradient-to-r from-green-700 to-emerald-600 p-6 text-white shadow-xl shadow-green-900/10">
-        <span
-          className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${getServiceRequestStatusStyle(
-            request.status,
-          )}`}
-        >
-          {getServiceRequestStatusLabel(request.status)}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${getServiceRequestStatusStyle(
+              request.status,
+            )}`}
+          >
+            {getServiceRequestStatusLabel(request.status)}
+          </span>
+
+          <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white ring-1 ring-white/30">
+            Prioridade: {serviceRequestPriorityLabels[request.priority ?? "NORMAL"]}
+          </span>
+        </div>
 
         <h1 className="mt-4 text-3xl font-bold leading-tight">
           {request.description}
