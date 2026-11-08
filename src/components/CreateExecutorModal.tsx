@@ -1,5 +1,6 @@
 "use client";
 
+import { isValidCpf } from "@/lib/cpf";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 import { useState } from "react";
@@ -116,8 +117,8 @@ export function CreateExecutorModal({
       return;
     }
 
-    if (normalizedCpf.length !== 11) {
-      setErrorMessage("Informe um CPF com 11 dígitos.");
+    if (!isValidCpf(normalizedCpf)) {
+      setErrorMessage("Informe um CPF válido.");
       return;
     }
 

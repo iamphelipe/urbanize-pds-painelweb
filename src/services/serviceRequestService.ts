@@ -93,8 +93,25 @@ interface ReturnServiceRequestToManagerData {
   reason: string;
 }
 
-export async function getServiceRequests() {
-  const response = await fetch("/api/service-requests");
+export interface ServiceRequestQueueFilters {
+  page: number;
+  search?: string;
+  status?: string;
+  categoryId?: string;
+  priority?: string;
+  district?: string;
+}
+
+export async function getServiceRequests(
+  filters: ServiceRequestQueueFilters,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams({ page: String(filters.page) });
+  for (const key of ["search", "status", "categoryId", "priority", "district"] as const) {
+    const value = filters[key]?.trim();
+    if (value) query.set(key, value);
+  }
+  const response = await fetch(`/api/service-requests?${query}`, { signal });
 
   return parseClientResponse<GetServiceRequestsResponse>(
     response,

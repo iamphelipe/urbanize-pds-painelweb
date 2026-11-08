@@ -266,7 +266,7 @@ export default function LoginPage() {
                 className="relative space-y-5"
               >
                 <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700 dark:text-slate-200">
+                  <label htmlFor="login-email" className="mb-2 block text-sm font-bold text-slate-700 dark:text-slate-200">
                     E-mail
                   </label>
 
@@ -277,21 +277,25 @@ export default function LoginPage() {
 
                     <input
                       {...register("email")}
+                      id="login-email"
                       type="email"
+                      autoComplete="username"
+                      aria-invalid={Boolean(errors.email)}
+                      aria-describedby={errors.email ? "login-email-error" : undefined}
                       placeholder="admin@urbanize.com"
                       className="urbanize-input"
                     />
                   </div>
 
                   {errors.email && (
-                    <p className="mt-2 text-sm font-medium text-red-500">
+                    <p id="login-email-error" className="mt-2 text-sm font-medium text-red-500">
                       {errors.email.message}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700 dark:text-slate-200">
+                  <label htmlFor="login-password" className="mb-2 block text-sm font-bold text-slate-700 dark:text-slate-200">
                     Senha
                   </label>
 
@@ -302,7 +306,11 @@ export default function LoginPage() {
 
                     <input
                       {...register("password")}
+                      id="login-password"
                       type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      aria-invalid={Boolean(errors.password)}
+                      aria-describedby={errors.password ? "login-password-error" : undefined}
                       placeholder="Digite sua senha"
                       className="urbanize-input pr-12"
                     />
@@ -320,7 +328,7 @@ export default function LoginPage() {
                   </div>
 
                   {errors.password && (
-                    <p className="mt-2 text-sm font-medium text-red-500">
+                    <p id="login-password-error" className="mt-2 text-sm font-medium text-red-500">
                       {errors.password.message}
                     </p>
                   )}

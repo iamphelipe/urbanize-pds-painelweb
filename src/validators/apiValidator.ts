@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BRAZILIAN_STATES } from "../constants/brazilianStates";
+import { isValidCpf } from "../lib/cpf";
 
 const municipalityStateSchema = z.string().trim().toUpperCase().pipe(
   z.enum(BRAZILIAN_STATES, {
@@ -178,7 +179,10 @@ export const departmentManagerCreateSchema = z
         message: "Senha deve ter no máximo 72 bytes em UTF-8.",
       }),
     phone: z.string().transform(digits).pipe(z.string().max(20)).optional(),
-    cpf: z.string().transform(digits).pipe(z.string().length(11)),
+    cpf: z.string().trim()
+      .regex(/^(?:\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})$/, { error: "CPF inválido", abort: true })
+      .transform(digits)
+      .refine(isValidCpf, "CPF inválido"),
     birthDate: z.string().date().optional(),
   })
   .strict();

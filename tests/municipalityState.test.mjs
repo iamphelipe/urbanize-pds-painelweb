@@ -21,7 +21,10 @@ function loadModule(path, dependencies = {}, fetchMock) {
 }
 
 const constants = loadModule("src/constants/brazilianStates.ts");
-const validators = loadModule("src/validators/apiValidator.ts", { "../constants/brazilianStates": constants });
+const validators = loadModule("src/validators/apiValidator.ts", {
+  "../constants/brazilianStates": constants,
+  "../lib/cpf": loadModule("src/lib/cpf.ts"),
+});
 
 function loadRoute(path, { authenticated = true, validOrigin = true } = {}) {
   const forwarded = [];

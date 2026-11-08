@@ -6,13 +6,13 @@ interface ManagerMunicipalitySummaryProps {
     state: string;
   };
   totalRequests: number;
-  receivedRequests: number;
+  pendingRequests: number;
 }
 
 export function ManagerMunicipalitySummary({
   municipality,
   totalRequests,
-  receivedRequests,
+  pendingRequests,
 }: ManagerMunicipalitySummaryProps) {
   return (
     <div className="mt-8 rounded-3xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-white p-6 shadow-sm">
@@ -48,7 +48,7 @@ export function ManagerMunicipalitySummary({
             </p>
 
             <strong className="mt-2 block text-2xl text-orange-600">
-              {receivedRequests}
+              {pendingRequests}
             </strong>
           </div>
         </div>
