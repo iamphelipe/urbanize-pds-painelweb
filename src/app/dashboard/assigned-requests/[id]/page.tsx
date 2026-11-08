@@ -320,6 +320,7 @@ export default function AssignedRequestDetailsPage({ params }: PageProps) {
 
       <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-bold text-slate-900">Local do serviço</h2>
+        <p className="mt-1 text-sm text-slate-500">Endereço da solicitação (destino da rota).</p>
 
         <div className="mt-4 rounded-2xl bg-slate-50 p-4">
           <p className="text-base font-bold text-slate-800">{request.street}</p>
@@ -342,6 +343,7 @@ export default function AssignedRequestDetailsPage({ params }: PageProps) {
             <ServiceRequestRoutesButton
               latitude={request.latitude}
               longitude={request.longitude}
+              destinationAddress={[request.street, request.district, `${request.city}/${request.state}`].filter(Boolean).join(", ")}
             />
           </div>
         </div>

@@ -418,11 +418,12 @@ export default function RequestDetailsPage({
           <ServiceRequestRoutesButton
             latitude={request.latitude}
             longitude={request.longitude}
+            destinationAddress={[request.street, request.district, `${request.city}/${request.state}`].filter(Boolean).join(", ")}
           />
         </div>
 
         {canUpdatePriority && (
-          <div className="mt-6 overflow-hidden rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-orange-50 p-6 shadow-md shadow-amber-900/5 ring-1 ring-amber-100">
+          <div className="mt-6 overflow-hidden rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-orange-50 p-6 dark:bg-slate-900 dark:bg-none shadow-md shadow-amber-900/5 ring-1 ring-amber-100">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-700">
@@ -516,7 +517,7 @@ export default function RequestDetailsPage({
         <ReturnToManagerCard request={request} />
 
         {request.executors && request.executors.length > 0 && (
-          <div className="mt-6 overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-white via-emerald-50/40 to-indigo-50 p-6 shadow-sm animate-[fadeIn_0.5s_ease-out]">
+          <div className="mt-6 overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-white via-emerald-50/40 to-indigo-50 p-6 dark:bg-slate-900 dark:bg-none shadow-sm animate-[fadeIn_0.5s_ease-out]">
             <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div className="flex items-center gap-4">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-2xl">
@@ -623,7 +624,7 @@ export default function RequestDetailsPage({
         )}
 
         {request.completion && (
-          <div className="mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-white via-slate-50/40 to-white p-6 shadow-sm">
+          <div className="mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-white via-slate-50/40 to-white p-6 dark:bg-slate-900 dark:bg-none shadow-sm">
             <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
               <div>
                 <h2 className="text-xl font-bold text-slate-900">

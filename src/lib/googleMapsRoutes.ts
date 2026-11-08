@@ -3,7 +3,10 @@ export type CoordinateInput = number | string | null | undefined;
 export type GoogleMapsRouteError =
   | "MISSING_DESTINATION"
   | "INVALID_LATITUDE"
-  | "INVALID_LONGITUDE";
+  | "INVALID_LONGITUDE"
+  | "INVALID_ORIGIN";
+
+export type RouteCoordinates = { latitude: number; longitude: number };
 
 export type ValidatedRouteDestination =
   | {
@@ -82,6 +85,7 @@ export function validateRouteDestination(
 export function buildGoogleMapsRouteUrl(
   latitudeInput: CoordinateInput,
   longitudeInput: CoordinateInput,
+  origin?: RouteCoordinates | string,
 ): GoogleMapsRouteResult {
   const destination = validateRouteDestination(
     latitudeInput,
@@ -93,14 +97,53 @@ export function buildGoogleMapsRouteUrl(
   }
 
   const url = new URL("https://www.google.com/maps/dir/");
-  url.search = new URLSearchParams({
+  const params = new URLSearchParams({
     api: "1",
     destination: `${destination.latitude},${destination.longitude}`,
     travelmode: "driving",
-  }).toString();
+  });
+
+  if (typeof origin === "string") {
+    const address = origin.trim();
+    if (address.length < 3 || address.length > 200) {
+      return { ok: false, error: "INVALID_ORIGIN" };
+    }
+    params.set("origin", address);
+  } else if (origin) {
+    const coordinates = validateRouteDestination(origin.latitude, origin.longitude);
+    if (!coordinates.ok) return { ok: false, error: "INVALID_ORIGIN" };
+    params.set("origin", `${coordinates.latitude},${coordinates.longitude}`);
+  }
+  url.search = params.toString();
 
   return {
     ok: true,
     url: url.toString(),
   };
+}
+
+export function locateRouteOrigin(geolocation?: Pick<Geolocation, "getCurrentPosition">) {
+  return new Promise<RouteCoordinates & { accuracy: number }>((resolve, reject) => {
+    if (!geolocation) {
+      reject(new Error("Localização indisponível neste navegador. Informe outro ponto de partida."));
+      return;
+    }
+
+    geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const result = validateRouteDestination(coords.latitude, coords.longitude);
+        if (!result.ok || !Number.isFinite(coords.accuracy) || coords.accuracy < 0 || coords.accuracy > 150) {
+          reject(new Error("A localização está imprecisa. Tente novamente ou informe outro ponto de partida."));
+          return;
+        }
+        resolve({ latitude: result.latitude, longitude: result.longitude, accuracy: coords.accuracy });
+      },
+      (error) => reject(new Error(
+        error.code === 1
+          ? "Permissão de localização negada. Informe outro ponto de partida."
+          : "Não foi possível obter sua posição. Tente novamente ou informe outro ponto de partida.",
+      )),
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 12_000 },
+    );
+  });
 }

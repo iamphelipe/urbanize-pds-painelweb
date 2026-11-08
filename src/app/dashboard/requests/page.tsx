@@ -129,7 +129,7 @@ export default function RequestsPage() {
             }}>
             Limpar filtros
           </button>
-          {meta && <span role="status" className="text-sm text-slate-500">{meta.total} registros</span>}
+          {meta && <span role="status" className="text-sm text-slate-500">{meta.total} {meta.total === 1 ? "registro" : "registros"}</span>}
         </div>
       </form>
 

@@ -35,7 +35,7 @@ test("estrutura: o link externo mantém as proteções de navegação", () => {
     "src/components/ServiceRequestRoutesButton.tsx",
   );
 
-  assert.match(buttonSource, /<a\s+href=\{routeUrl\}/);
+  assert.match(buttonSource, /<a\s+href=\{route\.url\}/);
   assert.match(buttonSource, /target="_blank"/);
   assert.match(buttonSource, /rel="noopener noreferrer"/);
   assert.doesNotMatch(buttonSource, /window\.open/);

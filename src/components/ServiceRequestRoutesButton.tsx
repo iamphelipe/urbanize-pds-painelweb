@@ -13,7 +13,9 @@ import { ExternalLink, Navigation } from "lucide-react";
 
 import {
   buildGoogleMapsRouteUrl,
+  locateRouteOrigin,
   type CoordinateInput,
+  type RouteCoordinates,
 } from "@/lib/googleMapsRoutes";
 
 type RouteOrigin = "CURRENT_LOCATION" | "MANUAL";
@@ -21,6 +23,7 @@ type RouteOrigin = "CURRENT_LOCATION" | "MANUAL";
 interface ServiceRequestRoutesButtonProps {
   latitude: CoordinateInput;
   longitude: CoordinateInput;
+  destinationAddress?: string;
   compact?: boolean;
   stopPropagation?: boolean;
 }
@@ -29,21 +32,29 @@ const invalidDestinationMessage =
   "Não foi possível abrir rotas porque esta solicitação não possui coordenadas válidas.";
 
 interface ServiceRequestRoutesDialogProps {
-  routeUrl: string;
-  origin: RouteOrigin;
-  onOriginChange: (origin: RouteOrigin) => void;
+  latitude: CoordinateInput;
+  longitude: CoordinateInput;
+  destinationAddress?: string;
   onClose: () => void;
 }
 
 function ServiceRequestRoutesDialog({
-  routeUrl,
-  origin,
-  onOriginChange,
+  latitude,
+  longitude,
+  destinationAddress,
   onClose,
 }: ServiceRequestRoutesDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
   const originName = useId();
+  const addressId = useId();
+  const [origin, setOrigin] = useState<RouteOrigin>("CURRENT_LOCATION");
+  const [manualAddress, setManualAddress] = useState("");
+  const [position, setPosition] = useState<(RouteCoordinates & { accuracy: number }) | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
+  const start = origin === "MANUAL" ? manualAddress.trim() : position;
+  const route = start ? buildGoogleMapsRouteUrl(latitude, longitude, start) : null;
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
@@ -114,6 +125,19 @@ function ServiceRequestRoutesDialog({
     }
   }
 
+  async function handleLocate() {
+    setPosition(null);
+    setLocationError("");
+    setLocating(true);
+    try {
+      setPosition(await locateRouteOrigin(navigator.geolocation));
+    } catch (error) {
+      setLocationError(error instanceof Error ? error.message : "Não foi possível obter sua posição.");
+    } finally {
+      setLocating(false);
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 px-4 py-6 backdrop-blur-sm animate-[fadeIn_0.2s_ease-out]"
@@ -144,7 +168,7 @@ function ServiceRequestRoutesDialog({
               id={descriptionId}
               className="mt-2 space-y-4 text-sm leading-6 text-slate-600"
             >
-              <p>Escolha como deseja informar a origem do deslocamento.</p>
+              <p><strong>Destino:</strong> {destinationAddress || "Ponto marcado na solicitação"}</p>
 
               <fieldset className="space-y-2">
                 <legend className="sr-only">Origem do deslocamento</legend>
@@ -155,7 +179,7 @@ function ServiceRequestRoutesDialog({
                     name={originName}
                     value="CURRENT_LOCATION"
                     checked={origin === "CURRENT_LOCATION"}
-                    onChange={() => onOriginChange("CURRENT_LOCATION")}
+                    onChange={() => setOrigin("CURRENT_LOCATION")}
                     className="mt-1 h-4 w-4 accent-green-700"
                   />
 
@@ -164,8 +188,7 @@ function ServiceRequestRoutesDialog({
                       Minha localização atual
                     </span>
                     <span className="mt-1 block text-xs leading-5 text-slate-500">
-                      O Google Maps poderá usar sua localização atual se você
-                      permitir por lá.
+                      Use a posição do dispositivo, com sua permissão.
                     </span>
                   </span>
                 </label>
@@ -176,7 +199,7 @@ function ServiceRequestRoutesDialog({
                     name={originName}
                     value="MANUAL"
                     checked={origin === "MANUAL"}
-                    onChange={() => onOriginChange("MANUAL")}
+                    onChange={() => setOrigin("MANUAL")}
                     className="mt-1 h-4 w-4 accent-green-700"
                   />
 
@@ -185,16 +208,30 @@ function ServiceRequestRoutesDialog({
                       Escolher outra origem
                     </span>
                     <span className="mt-1 block text-xs leading-5 text-slate-500">
-                      Informe o ponto de partida na interface do Google Maps.
+                      Digite o endereço de partida.
                     </span>
                   </span>
                 </label>
               </fieldset>
 
-              <p className="rounded-xl bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-700">
-                O destino será preenchido automaticamente. A origem será
-                definida no Google Maps.
-              </p>
+              {origin === "CURRENT_LOCATION" ? (
+                <div className="space-y-2">
+                  <button type="button" onClick={handleLocate} disabled={locating}
+                    className="rounded-xl border border-blue-500 px-3 py-2 text-sm font-semibold text-blue-700 disabled:opacity-50">
+                    {locating ? "Buscando posição…" : "Localizar minha posição"}
+                  </button>
+                  {position && <p role="status">Posição obtida (precisão estimada: {Math.ceil(position.accuracy)} m).</p>}
+                  {locationError && <p role="alert" className="text-red-700">{locationError}</p>}
+                </div>
+              ) : (
+                <div>
+                  <label htmlFor={addressId} className="font-semibold">Endereço de partida</label>
+                  <input id={addressId} value={manualAddress} maxLength={200}
+                    onChange={(event) => setManualAddress(event.target.value)}
+                    placeholder="Rua, número, bairro e cidade"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2" />
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -209,8 +246,8 @@ function ServiceRequestRoutesDialog({
             Cancelar
           </button>
 
-          <a
-            href={routeUrl}
+          {route?.ok && <a
+            href={route.url}
             target="_blank"
             rel="noopener noreferrer"
             onClick={onClose}
@@ -218,7 +255,7 @@ function ServiceRequestRoutesDialog({
           >
             <ExternalLink aria-hidden="true" className="h-4 w-4" />
             Abrir Google Maps
-          </a>
+          </a>}
         </div>
       </div>
     </div>
@@ -228,12 +265,11 @@ function ServiceRequestRoutesDialog({
 export function ServiceRequestRoutesButton({
   latitude,
   longitude,
+  destinationAddress,
   compact = false,
   stopPropagation = false,
 }: ServiceRequestRoutesButtonProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [origin, setOrigin] = useState<RouteOrigin>("CURRENT_LOCATION");
-  const [routeUrl, setRouteUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   function stopEventPropagation(event: SyntheticEvent) {
@@ -248,13 +284,11 @@ export function ServiceRequestRoutesButton({
     const route = buildGoogleMapsRouteUrl(latitude, longitude);
 
     if (!route.ok) {
-      setRouteUrl(null);
       setIsModalOpen(false);
       setErrorMessage(invalidDestinationMessage);
       return;
     }
 
-    setRouteUrl(route.url);
     setErrorMessage(null);
     setIsModalOpen(true);
   }
@@ -293,13 +327,12 @@ export function ServiceRequestRoutesButton({
       )}
 
       {isModalOpen &&
-        routeUrl &&
         typeof document !== "undefined" &&
         createPortal(
           <ServiceRequestRoutesDialog
-            routeUrl={routeUrl}
-            origin={origin}
-            onOriginChange={setOrigin}
+            latitude={latitude}
+            longitude={longitude}
+            destinationAddress={destinationAddress}
             onClose={handleClose}
           />,
           document.body,
