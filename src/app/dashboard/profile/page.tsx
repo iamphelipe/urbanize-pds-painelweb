@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, UserRound } from "lucide-react";
 
 import { PasswordForm } from "@/components/profile/PasswordForm";
+import { EmailChangeForm } from "@/components/profile/EmailChangeForm";
 import { PersonalDataForm } from "@/components/profile/PersonalDataForm";
 import { ProfileSummary } from "@/components/profile/ProfileSummary";
 import { getProfile } from "@/services/profileService";
@@ -91,6 +92,7 @@ export default function ProfilePage() {
               key={data.user.updatedAt}
               profile={data.user}
             />
+            {data.user.role !== "ADMIN" && <EmailChangeForm currentEmail={data.user.email} />}
             <PasswordForm />
           </div>
         </div>

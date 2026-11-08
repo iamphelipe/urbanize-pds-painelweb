@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { getServiceRequests } from "@/services/serviceRequestService";
+import { getReportOptions } from "@/services/managementReportService";
+import { getServiceRequests, type ServiceRequestQueueFilters } from "@/services/serviceRequestService";
+import { serviceRequestPriorityLabels } from "@/lib/serviceRequestMap";
+import { useAuthStore } from "@/store/authStore";
 
 import {
   getServiceRequestStatusLabel,
@@ -11,45 +14,40 @@ import {
   serviceRequestStatusLabels,
 } from "@/lib/serviceRequestStatus";
 
-export default function RequestsPage() {
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+const emptyFilters = {
+  search: "", status: "", categoryId: "", priority: "", district: "",
+};
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["service-requests"],
-    queryFn: getServiceRequests,
+const fieldStyle = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-200";
+
+function FilterField({ label, children }: { label: string; children: ReactNode }) {
+  return <label className="block space-y-1 text-sm font-medium text-slate-700">
+    <span>{label}</span>
+    {children}
+  </label>;
+}
+
+export default function RequestsPage() {
+  const user = useAuthStore((state) => state.user);
+  const isManager = user?.role === "MANAGER";
+  const [draft, setDraft] = useState(emptyFilters);
+  const [filters, setFilters] = useState<ServiceRequestQueueFilters>({ page: 1 });
+
+  const { data, isPending, isError } = useQuery({
+    queryKey: ["service-requests", user?.id, filters],
+    queryFn: ({ signal }) => getServiceRequests(filters, signal),
+    enabled: Boolean(user?.id),
+  });
+  const options = useQuery({
+    queryKey: ["management-report-options", user?.id],
+    queryFn: ({ signal }) => getReportOptions(signal),
+    enabled: isManager,
   });
 
   const requests = data?.data ?? [];
-
-  const filteredRequests = requests.filter((request) => {
-    const searchText = search.toLowerCase();
-
-    const matchesSearch =
-      request.description?.toLowerCase().includes(searchText) ||
-      request.district?.toLowerCase().includes(searchText) ||
-      request.street?.toLowerCase().includes(searchText);
-
-    const matchesStatus =
-      statusFilter === "ALL" || request.status === statusFilter;
-
-    return matchesSearch && matchesStatus;
-  });
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-green-200 border-t-green-700" />
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <div className="rounded-2xl bg-red-50 p-6 text-sm font-medium text-red-600">
-        Erro ao carregar solicitações.
-      </div>
-    );
+  const meta = data?.meta;
+  function setFilter(key: keyof typeof emptyFilters, value: string) {
+    setDraft((previous) => ({ ...previous, [key]: value }));
   }
 
   return (
@@ -66,38 +64,79 @@ export default function RequestsPage() {
         </p>
       </div>
 
-      <div className="mt-8 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
-        <input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar por descrição, bairro ou rua..."
-          className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 placeholder:text-slate-400 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100 md:max-w-md"
-        />
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100 sm:w-auto"
-          >
-            <option value="ALL">Todos os status</option>
-
-            {Object.entries(serviceRequestStatusLabels).map(
-              ([status, label]) => (
-                <option key={status} value={status}>
-                  {label}
-                </option>
-              ),
-            )}
-          </select>
-
-          <span className="whitespace-nowrap text-sm text-slate-500">
-            {filteredRequests.length} registros
-          </span>
+      <form
+        aria-label="Filtros de solicitações"
+        className="mt-8 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setFilters({ ...draft, page: 1 });
+        }}
+      >
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <FilterField label="Buscar">
+            <input value={draft.search} maxLength={120} className={fieldStyle}
+              onChange={(event) => setFilter("search", event.target.value)}
+              placeholder="Descrição, rua ou bairro" />
+          </FilterField>
+          <FilterField label="Status">
+            <select value={draft.status} className={fieldStyle}
+              onChange={(event) => setFilter("status", event.target.value)}>
+              <option value="">Todos os status</option>
+              {isManager && <option value="PENDING">Pendentes (todos)</option>}
+              {Object.entries(serviceRequestStatusLabels).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </FilterField>
+          {isManager && <>
+            <FilterField label="Categoria">
+              <select value={draft.categoryId} className={fieldStyle}
+                onChange={(event) => setFilter("categoryId", event.target.value)}>
+                <option value="">Todas as categorias</option>
+                {options.data?.categories.map(({ id, name }) => (
+                  <option key={id} value={id}>{name}</option>
+                ))}
+                <option value="OTHER">Sem categoria vinculada</option>
+              </select>
+            </FilterField>
+            <FilterField label="Prioridade">
+              <select value={draft.priority} className={fieldStyle}
+                onChange={(event) => setFilter("priority", event.target.value)}>
+                <option value="">Todas as prioridades</option>
+                {Object.entries(serviceRequestPriorityLabels).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </FilterField>
+            <FilterField label="Bairro">
+              <input value={draft.district} maxLength={120} className={fieldStyle}
+                onChange={(event) => setFilter("district", event.target.value)}
+                placeholder="Buscar pelo nome do bairro" />
+            </FilterField>
+          </>}
         </div>
-      </div>
+        {isManager && options.isError && (
+          <p role="status" className="text-sm text-red-600">Não foi possível carregar as categorias do município.</p>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className="rounded-xl bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800">
+            Aplicar filtros
+          </button>
+          <button type="button" className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            onClick={() => {
+              setDraft(emptyFilters);
+              setFilters({ page: 1 });
+            }}>
+            Limpar filtros
+          </button>
+          {meta && <span role="status" className="text-sm text-slate-500">{meta.total} {meta.total === 1 ? "registro" : "registros"}</span>}
+        </div>
+      </form>
 
-      {filteredRequests.length === 0 && (
+      {isPending && <p role="status" className="mt-4 text-sm text-slate-500">Carregando solicitações…</p>}
+      {isError && <p role="alert" className="mt-4 text-sm text-red-600">Erro ao carregar solicitações.</p>}
+
+      {meta && requests.length === 0 && (
         <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
           <p className="text-sm font-medium text-slate-700">
             Nenhuma solicitação encontrada.
@@ -109,7 +148,7 @@ export default function RequestsPage() {
         </div>
       )}
 
-      {filteredRequests.length > 0 && (
+      {requests.length > 0 && (
         <>
           <div className="mt-4 hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
             <div className="overflow-x-auto">
@@ -125,7 +164,7 @@ export default function RequestsPage() {
                 </thead>
 
                 <tbody className="divide-y divide-slate-100">
-                  {filteredRequests.map((request) => {
+                  {requests.map((request) => {
                     return (
                       <tr
                         key={request.id}
@@ -172,7 +211,7 @@ export default function RequestsPage() {
           </div>
 
           <div className="mt-4 space-y-4 md:hidden">
-            {filteredRequests.map((request) => {
+            {requests.map((request) => {
               return (
                 <div
                   key={request.id}
@@ -216,6 +255,22 @@ export default function RequestsPage() {
             })}
           </div>
         </>
+      )}
+
+      {meta && meta.totalPages > 1 && (
+        <nav aria-label="Paginação das solicitações" className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+          <button type="button" disabled={meta.page <= 1}
+            onClick={() => setFilters({ ...filters, page: meta.page - 1 })}
+            className="rounded-lg border border-slate-200 px-3 py-2 disabled:opacity-50">
+            Anterior
+          </button>
+          <span>Página {meta.page} de {meta.totalPages}</span>
+          <button type="button" disabled={meta.page >= meta.totalPages}
+            onClick={() => setFilters({ ...filters, page: meta.page + 1 })}
+            className="rounded-lg border border-slate-200 px-3 py-2 disabled:opacity-50">
+            Próxima
+          </button>
+        </nav>
       )}
     </section>
   );

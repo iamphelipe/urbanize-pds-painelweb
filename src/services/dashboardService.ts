@@ -13,6 +13,7 @@ export interface AdminDashboardStats {
 export interface ManagerDashboardStats {
   totalRequests: number;
   receivedRequests: number;
+  pendingRequests: number;
   inProgressRequests: number;
   completedRequests: number;
   canceledRequests: number;

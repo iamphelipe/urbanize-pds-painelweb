@@ -1,5 +1,6 @@
 "use client";
 
+import { isValidCpf } from "@/lib/cpf";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 import { useState } from "react";
@@ -93,8 +94,8 @@ function DepartmentManagerModalContent({
         return;
       }
 
-      if (normalizedCpf.length !== 11) {
-        setError("Informe um CPF com 11 dígitos.");
+      if (!isValidCpf(normalizedCpf)) {
+        setError("Informe um CPF válido.");
         return;
       }
 

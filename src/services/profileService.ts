@@ -49,3 +49,24 @@ export async function changePassword(payload: ChangePasswordPayload) {
 
   return handleResponse<MessageResponse>(response);
 }
+
+async function changeEmailStep(
+  step: "request-code" | "confirm",
+  payload: { email: string; currentPassword: string } | { code: string; currentEmailCode: string },
+) {
+  const response = await fetch(`/api/profile/email-change/${step}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+  return handleResponse<MessageResponse & { email: string }>(response);
+}
+
+export function requestStaffEmailChange(payload: { email: string; currentPassword: string }) {
+  return changeEmailStep("request-code", payload);
+}
+
+export function confirmStaffEmailChange(payload: { code: string; currentEmailCode: string }) {
+  return changeEmailStep("confirm", payload);
+}

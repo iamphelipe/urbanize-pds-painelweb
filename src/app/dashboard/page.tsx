@@ -231,7 +231,7 @@ export default function DashboardPage() {
         <ManagerMunicipalitySummary
           municipality={(data as ManagerDashboardStats).municipality}
           totalRequests={(data as ManagerDashboardStats).totalRequests}
-          receivedRequests={(data as ManagerDashboardStats).receivedRequests}
+          pendingRequests={(data as ManagerDashboardStats).pendingRequests}
         />
       )}
 

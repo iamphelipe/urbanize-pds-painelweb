@@ -157,8 +157,9 @@ export function PersonalDataForm({ profile }: { profile: Profile }) {
             />
           </div>
           <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-            A alteração de e-mail exige um processo de verificação e não está
-            disponível nesta tela.
+            {profile.role === "ADMIN"
+              ? "O e-mail administrativo é fixo nesta tela."
+              : "Para trocar o endereço, use a seção Alterar e-mail abaixo."}
           </p>
         </div>
 

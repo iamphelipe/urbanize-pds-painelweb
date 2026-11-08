@@ -89,7 +89,7 @@ export function ForwardToDepartmentCard({
   }
 
   return (
-    <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50/60 p-5">
+    <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-slate-700 dark:bg-slate-900">
       {request.department && (
         <div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -106,7 +106,7 @@ export function ForwardToDepartmentCard({
             <span
               className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${
                 request.department.isActive
-                  ? "bg-emerald-100 text-emerald-700"
+                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950"
                   : "bg-red-100 text-red-700"
               }`}
             >
@@ -117,7 +117,7 @@ export function ForwardToDepartmentCard({
           </div>
 
           {(request.forwardedBy || request.forwardedAt) && (
-            <div className="mt-4 grid gap-3 border-t border-amber-200 pt-4 md:grid-cols-2">
+            <div className="mt-4 grid gap-3 border-t border-amber-200 dark:border-slate-700 pt-4 md:grid-cols-2">
               {request.forwardedBy && (
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -147,7 +147,7 @@ export function ForwardToDepartmentCard({
       {canForward && (
         <div
           className={
-            request.department ? "mt-6 border-t border-amber-200 pt-6" : ""
+            request.department ? "mt-6 border-t border-amber-200 dark:border-slate-700 pt-6" : ""
           }
         >
           <h2 className="text-lg font-bold text-slate-900">
