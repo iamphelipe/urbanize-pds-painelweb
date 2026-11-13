@@ -1039,6 +1039,9 @@ export default function RequestDetailsPage({
                 <p className="mt-1 text-xs text-slate-500">
                   {new Date(item.createdAt).toLocaleString("pt-BR")}
                 </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  Responsável: {item.changedBy?.name || "Não informado (registro automático ou antigo)"}
+                </p>
 
                 {item.note &&
                   formatHistoryDescription(item.note) !==

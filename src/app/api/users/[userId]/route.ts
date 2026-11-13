@@ -29,7 +29,10 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const body = userUpdateSchema.safeParse(await request.json());
 
     if (!body.success) {
-      return NextResponse.json({ message: "Dados inválidos" }, { status: 400 });
+      return NextResponse.json({
+        message: body.error.issues[0]?.message ?? "Dados inválidos",
+        errors: body.error.issues.map((issue) => ({ field: issue.path.join("."), message: issue.message })),
+      }, { status: 400 });
     }
 
     const response = await fetch(`${API_URL}/api/users/${userId}`, {

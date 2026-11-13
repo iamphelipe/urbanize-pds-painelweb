@@ -1,5 +1,6 @@
 "use client";
 
+import { birthDateMinimum, birthDateSchema, birthDateToday } from "@/validators/birthDateValidator";
 import { isValidCpf } from "@/lib/cpf";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
@@ -85,9 +86,16 @@ function CreateManagerModalContent({
       const normalizedEmail = email.trim().toLowerCase();
       const normalizedPhone = onlyNumbers(phone);
       const normalizedCpf = onlyNumbers(cpf);
+      if (birthDate) {
+        const dateResult = birthDateSchema.safeParse(birthDate);
+        if (!dateResult.success) {
+          setError(dateResult.error.issues[0].message);
+          return;
+        }
+      }
 
-      if (normalizedName.length < 2) {
-        setError("O nome deve ter pelo menos 2 caracteres.");
+      if (normalizedName.length < 3) {
+        setError("O nome deve ter pelo menos 3 caracteres.");
         return;
       }
 
@@ -361,6 +369,8 @@ function CreateManagerModalContent({
             <input
               id="manager-birth-date"
               type="date"
+              max={birthDateToday()}
+              min={birthDateMinimum()}
               value={birthDate}
               onChange={(event) => setBirthDate(event.target.value)}
               disabled={loading}

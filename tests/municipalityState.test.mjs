@@ -24,6 +24,7 @@ const constants = loadModule("src/constants/brazilianStates.ts");
 const validators = loadModule("src/validators/apiValidator.ts", {
   "../constants/brazilianStates": constants,
   "../lib/cpf": loadModule("src/lib/cpf.ts"),
+  "./birthDateValidator": loadModule("src/validators/birthDateValidator.ts"),
 });
 
 function loadRoute(path, { authenticated = true, validOrigin = true } = {}) {
