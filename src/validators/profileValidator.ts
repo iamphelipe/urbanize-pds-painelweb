@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { birthDateSchema } from "./birthDateValidator";
 
 function onlyDigits(value: string) {
   return value.replace(/\D/g, "");
@@ -21,12 +22,7 @@ export const profileFormSchema = z
           onlyDigits(value).length === 11,
         "Informe um telefone válido com DDD",
       ),
-    birthDate: z
-      .string()
-      .refine(
-        (value) => value === "" || /^\d{4}-\d{2}-\d{2}$/.test(value),
-        "Informe uma data de nascimento válida",
-      ),
+    birthDate: z.union([z.literal(""), birthDateSchema]),
   })
   .strict();
 

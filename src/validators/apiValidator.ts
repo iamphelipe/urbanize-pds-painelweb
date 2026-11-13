@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BRAZILIAN_STATES } from "../constants/brazilianStates";
 import { isValidCpf } from "../lib/cpf";
+import { birthDateSchema } from "./birthDateValidator";
 
 const municipalityStateSchema = z.string().trim().toUpperCase().pipe(
   z.enum(BRAZILIAN_STATES, {
@@ -78,7 +79,7 @@ export const userUpdateSchema = z.object({
     .transform(digits)
     .pipe(z.string().min(10).max(11))
     .optional(),
-  birthDate: z.string().date().optional(),
+  birthDate: birthDateSchema.optional(),
   municipalityId: z.string().uuid().nullable().optional(),
 });
 
@@ -183,7 +184,7 @@ export const departmentManagerCreateSchema = z
       .regex(/^(?:\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})$/, { error: "CPF inválido", abort: true })
       .transform(digits)
       .refine(isValidCpf, "CPF inválido"),
-    birthDate: z.string().date().optional(),
+    birthDate: birthDateSchema.optional(),
   })
   .strict();
 

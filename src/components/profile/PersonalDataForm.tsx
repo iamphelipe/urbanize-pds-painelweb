@@ -1,5 +1,6 @@
 "use client";
 
+import { birthDateToday } from "@/validators/birthDateValidator";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 import { useState } from "react";
@@ -207,6 +208,7 @@ export function PersonalDataForm({ profile }: { profile: Profile }) {
               <input
                 id="profile-birth-date"
                 type="date"
+              max={birthDateToday()}
                 className={inputClassName}
                 {...register("birthDate")}
               />

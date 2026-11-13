@@ -1,5 +1,6 @@
 "use client";
 
+import { birthDateSchema, birthDateToday } from "@/validators/birthDateValidator";
 import { isValidCpf } from "@/lib/cpf";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
@@ -70,6 +71,13 @@ export function CreateExecutorModal({
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedPhone = onlyNumbers(phone);
     const normalizedCpf = onlyNumbers(cpf);
+    if (birthDate) {
+      const dateResult = birthDateSchema.safeParse(birthDate);
+      if (!dateResult.success) {
+        setErrorMessage(dateResult.error.issues[0].message);
+        return;
+      }
+    }
 
     if (normalizedName.length < 2) {
       setErrorMessage("O nome deve ter pelo menos 2 caracteres.");
@@ -342,6 +350,7 @@ export function CreateExecutorModal({
             <input
               id="executor-birth-date"
               type="date"
+              max={birthDateToday()}
               value={birthDate}
               onChange={(event) => setBirthDate(event.target.value)}
               disabled={loading}

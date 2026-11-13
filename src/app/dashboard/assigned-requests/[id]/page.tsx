@@ -520,6 +520,9 @@ export default function AssignedRequestDetailsPage({ params }: PageProps) {
                 <p className="mt-1 text-xs text-slate-500">
                   {new Date(item.createdAt).toLocaleString("pt-BR")}
                 </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  Responsável: {item.changedBy?.name || "Não informado (registro automático ou antigo)"}
+                </p>
 
                 {item.note && (
                   <p className="mt-2 rounded-2xl bg-slate-50 px-3 py-2 text-sm text-slate-600">

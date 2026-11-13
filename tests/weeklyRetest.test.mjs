@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
+import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+
+const require = createRequire(import.meta.url);
+
+function loadModule(path, dependencies = {}, fetchMock) {
+  const filename = path.endsWith(".ts") || path.endsWith(".tsx") ? path : path + ".ts";
+  const { outputText } = ts.transpileModule(readFileSync(filename, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+  });
+  const testModule = { exports: {} };
+  const getModule = (id) => {
+    if (Object.hasOwn(dependencies, id)) return dependencies[id];
+    if (id.startsWith("@/")) return loadModule(resolve("src", id.slice(2)), dependencies, fetchMock);
+    if (id.startsWith(".")) return loadModule(resolve(dirname(filename), id), dependencies, fetchMock);
+    return require(id);
+  };
+  new Function("module", "exports", "require", "fetch", outputText)(testModule, testModule.exports, getModule, fetchMock);
+  return testModule.exports;
+}
+
+const dates = loadModule("src/validators/birthDateValidator.ts");
+const apiValidators = loadModule("src/validators/apiValidator.ts");
+
+test("DF03: API do painel rejeita nascimento futuro e datas inexistentes", () => {
+  for (const birthDate of ["2030-05-10", "9999-12-31", "2025-02-29", "2000-02-30"]) {
+    const parsed = apiValidators.userUpdateSchema.safeParse({ birthDate });
+    assert.equal(parsed.success, false);
+    assert.equal(parsed.error.issues[0].path[0], "birthDate");
+  }
+  assert.equal(apiValidators.userUpdateSchema.safeParse({ birthDate: "2000-02-29" }).success, true);
+  assert.equal(apiValidators.userUpdateSchema.safeParse({ name: "Nome atualizado" }).success, true);
+  assert.equal(dates.birthDateSchema.safeParse(dates.birthDateToday()).success, true);
+  assert.equal(dates.birthDateToday(new Date("2026-11-14T01:00:00Z")), "2026-11-13");
+});
+
+test("DF03: PATCH do usuário recusa o valor do relatório antes de encaminhar ao backend", async () => {
+  let forwarded = 0;
+  const { PATCH } = loadModule("src/app/api/users/[userId]/route.ts", {
+    "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
+    "@/lib/apiSecurity": {
+      requireValidOrigin: async () => null,
+      requireAuthToken: async () => ({ token: "local-token" }),
+      parseBackendResponse: async (response) => response.json(),
+    },
+  }, async () => { forwarded++; return Response.json({}); });
+  const response = await PATCH(new Request("https://panel.test/api/users/aaa", {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ birthDate: "2030-05-10" }),
+  }), { params: Promise.resolve({ userId: "c645b3e1-ffdc-4f44-9854-54ec87388e7d" }) });
+  assert.equal(response.status, 400);
+  const data = await response.json();
+  assert.match(data.message, /futuro/);
+  assert.equal(data.errors[0].field, "birthDate");
+  assert.equal(forwarded, 0);
+});
+
+test("DF03: edição preserva a data salva e limita o calendário ao dia atual", () => {
+  const { EditUserModal } = loadModule("src/components/EditUserModal.tsx", {
+    "@/components/LoadingSpinner": { LoadingSpinner: () => null },
+  });
+  const html = renderToStaticMarkup(React.createElement(EditUserModal, {
+    open: true, user: { id: "user", name: "Usuário de teste", phone: "62999999999", birthDate: "2000-02-29T00:00:00.000Z" },
+    onClose() {}, async onSubmit() {},
+  }));
+  const dateInput = html.match(/<input[^>]*type="date"[^>]*>/)?.[0];
+  assert.ok(dateInput);
+  assert.match(dateInput, new RegExp('max="' + dates.birthDateToday() + '"'));
+  assert.match(dateInput, /value="2000-02-29"/);
+});
+
+function renderDetails(executor = false, withActor = true) {
+  const request = {
+    id: "request", description: "Roçagem do teste", status: "ASSIGNED_TO_EXECUTOR",
+    priority: "NORMAL", categoryName: "Roçagem", street: "Rua 38",
+    district: "Marista", city: "Goiânia", state: "GO",
+    latitude: -16, longitude: -49, createdAt: "2026-11-01T12:00:00.000Z",
+  };
+  const history = [{
+    id: "entry", description: "Prioridade alterada de NORMAL para HIGH.",
+    createdAt: "2026-11-04T16:46:31.000Z",
+    changedBy: withActor ? { id: "actor", name: "Gestor responsável pelo teste", role: "MANAGER" } : null,
+  }];
+  const mocks = {
+    react: { ...React, use: () => ({ id: "request" }) },
+    "next/navigation": { useRouter: () => ({ replace() {} }) },
+    "next/link": { __esModule: true, default: ({ children, ...props }) => React.createElement("a", props, children) },
+    "@/store/authStore": { useAuthStore: selector => selector({ user: { id: "admin", role: "ADMIN" } }) },
+    "@/store/dashboardNoticeStore": { useDashboardNoticeStore: () => () => {} },
+    "@tanstack/react-query": {
+      useQuery: ({ queryKey }) => ({
+        data: queryKey[0].includes("history") ? history : queryKey[0] === "executors" ? { data: [] } : request,
+        isLoading: false, isError: false,
+      }),
+      useQueryClient: () => ({ invalidateQueries() {} }),
+      useMutation: () => ({ isPending: false, isError: false, mutate() {} }),
+    },
+    "@/services/serviceRequestService": {},
+    "@/services/executorService": {},
+    "@/lib/mediaUrl": { getAuthenticatedMediaUrl: value => value },
+  };
+  for (const name of [
+    "CompletionExecutionDetails", "LoadingSpinner", "ServiceRequestRoutesButton", "ConfirmModal",
+    "ReturnToManagerCard", "ForwardToDepartmentCard", "CompletionReviewActions", "DepartmentExecutionActions",
+  ]) mocks["@/components/" + name] = { [name]: () => null };
+
+  const { default: Page } = loadModule(`src/app/dashboard/${executor ? "assigned-requests" : "requests"}/[id]/page.tsx`, mocks);
+  return renderToStaticMarkup(React.createElement(Page, { params: Promise.resolve({ id: "request" }) }));
+}
+
+for (const executor of [false, true]) {
+  test(`DF02: detalhe ${executor ? "do executor" : "gerencial"} mostra responsável e data da alteração`, () => {
+    const html = renderDetails(executor);
+    assert.match(html, /Responsável: Gestor responsável pelo teste/);
+    assert.match(html, /04\/11\/2026/);
+    assert.match(html, /Prioridade alterada de/);
+  });
+}
+
+test("DF02: histórico automático ou antigo sem ator não recebe um responsável inventado", () => {
+  assert.match(renderDetails(false, false), /Não informado \(registro automático ou antigo\)/);
+});

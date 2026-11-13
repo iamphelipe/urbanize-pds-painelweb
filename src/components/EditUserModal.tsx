@@ -3,6 +3,7 @@
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 import { useState } from "react";
+import { birthDateSchema, birthDateToday } from "@/validators/birthDateValidator";
 import type { UpdateUserData, User } from "@/types/user";
 
 interface EditUserModalProps {
@@ -79,6 +80,12 @@ function EditUserModalContent({
 
       if (!birthDate) {
         setError("A data de nascimento é obrigatória.");
+        return;
+      }
+
+      const parsedBirthDate = birthDateSchema.safeParse(birthDate);
+      if (!parsedBirthDate.success) {
+        setError(parsedBirthDate.error.issues[0].message);
         return;
       }
 
@@ -160,6 +167,7 @@ function EditUserModalContent({
 
             <input
               type="date"
+              max={birthDateToday()}
               value={birthDate}
               onChange={(event) => setBirthDate(event.target.value)}
               disabled={loading}
