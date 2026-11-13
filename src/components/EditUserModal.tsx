@@ -3,7 +3,7 @@
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 import { useState } from "react";
-import { birthDateSchema, birthDateToday } from "@/validators/birthDateValidator";
+import { birthDateMinimum, birthDateSchema, birthDateToday } from "@/validators/birthDateValidator";
 import type { UpdateUserData, User } from "@/types/user";
 
 interface EditUserModalProps {
@@ -168,6 +168,7 @@ function EditUserModalContent({
             <input
               type="date"
               max={birthDateToday()}
+              min={birthDateMinimum()}
               value={birthDate}
               onChange={(event) => setBirthDate(event.target.value)}
               disabled={loading}

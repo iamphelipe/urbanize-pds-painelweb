@@ -1,6 +1,6 @@
 "use client";
 
-import { birthDateToday } from "@/validators/birthDateValidator";
+import { birthDateMinimum, birthDateToday } from "@/validators/birthDateValidator";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 import { useState } from "react";
@@ -157,11 +157,15 @@ export function PersonalDataForm({ profile }: { profile: Profile }) {
               aria-readonly="true"
             />
           </div>
-          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-            {profile.role === "ADMIN"
-              ? "O e-mail administrativo é fixo nesta tela."
-              : "Para trocar o endereço, use a seção Alterar e-mail abaixo."}
-          </p>
+          {profile.role === "ADMIN" ? (
+            <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+              O e-mail administrativo é fixo nesta tela.
+            </p>
+          ) : (
+            <a href="#profile-email-change" className="mt-1.5 inline-block text-xs font-semibold text-green-700 underline dark:text-green-400">
+              Alterar e-mail com códigos de confirmação
+            </a>
+          )}
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">
@@ -208,11 +212,16 @@ export function PersonalDataForm({ profile }: { profile: Profile }) {
               <input
                 id="profile-birth-date"
                 type="date"
-              max={birthDateToday()}
+                min={birthDateMinimum()}
+                max={birthDateToday()}
+                aria-describedby="profile-birth-date-help"
                 className={inputClassName}
                 {...register("birthDate")}
               />
             </div>
+            <p id="profile-birth-date-help" className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+              Informe uma data real, de até 120 anos atrás.
+            </p>
             {errors.birthDate && (
               <p className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
                 {errors.birthDate.message}

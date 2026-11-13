@@ -1,6 +1,6 @@
 "use client";
 
-import { birthDateSchema, birthDateToday } from "@/validators/birthDateValidator";
+import { birthDateMinimum, birthDateSchema, birthDateToday } from "@/validators/birthDateValidator";
 import { isValidCpf } from "@/lib/cpf";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
@@ -331,6 +331,7 @@ function DepartmentManagerModalContent({
               id="department-manager-birth-date"
               type="date"
               max={birthDateToday()}
+              min={birthDateMinimum()}
               value={birthDate}
               onChange={(event) => setBirthDate(event.target.value)}
               disabled={loading}

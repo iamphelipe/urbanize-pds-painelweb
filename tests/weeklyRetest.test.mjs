@@ -180,3 +180,95 @@ test("D4-01: executor preserva eventos separados, observações diferentes, auto
     assert.ok(html.includes(expected), expected);
   }
 });
+
+test("Relatório 3 / DEF01: nascimento não aceita futuro, datas inexistentes ou mais de 120 anos", () => {
+  const { profileFormSchema } = loadModule("src/validators/profileValidator.ts");
+  for (const birthDate of ["0001-01-01", "1800-01-01", "1900-02-29", "2030-05-10"]) {
+    for (const parsed of [
+      dates.birthDateSchema.safeParse(birthDate),
+      profileFormSchema.safeParse({ name: "Pessoa de teste", phone: "", birthDate }),
+      apiValidators.userUpdateSchema.safeParse({ birthDate }),
+    ]) assert.equal(parsed.success, false, birthDate);
+  }
+  const minimum = dates.birthDateMinimum();
+  assert.equal(dates.birthDateSchema.safeParse(minimum).success, true);
+  const previous = new Date(minimum + "T00:00:00.000Z");
+  previous.setUTCDate(previous.getUTCDate() - 1);
+  assert.equal(dates.birthDateSchema.safeParse(previous.toISOString().slice(0, 10)).success, false);
+  assert.equal(dates.birthDateMinimum(new Date("2026-11-14T01:00:00Z")), "1906-11-13");
+  assert.equal(dates.birthDateMinimum(new Date("2020-02-29T12:00:00Z")), "1900-03-01");
+  assert.equal(profileFormSchema.safeParse({ name: "Pessoa de teste", phone: "", birthDate: "" }).success, true);
+});
+
+test("Relatório 3 / DEF01: proxy do próprio perfil rejeita nascimento antigo sem encaminhar", async () => {
+  let forwarded = 0;
+  const { PATCH } = loadModule("src/app/api/profile/route.ts", {
+    "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
+    "@/lib/apiSecurity": {
+      requireValidOrigin: async () => null,
+      requireAuthToken: async () => ({ token: "local-token" }),
+      parseBackendResponse: async response => response.json(),
+    },
+  }, async () => { forwarded++; return Response.json({}); });
+  const response = await PATCH(new Request("https://panel.test/api/profile", {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Pessoa de teste", phone: "", birthDate: "1800-01-01" }),
+  }));
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.ok(body.errors.some(issue => issue.field === "birthDate" && issue.message.includes("120")));
+  assert.equal(forwarded, 0);
+});
+
+const profileMocks = {
+  "@/components/LoadingSpinner": { LoadingSpinner: () => null },
+  "@/services/profileService": {},
+  "next/navigation": { useRouter: () => ({ replace() {} }) },
+  "@/store/authStore": { useAuthStore: selector => selector({ setAuth() {}, clearAuth() {} }) },
+  "@tanstack/react-query": {
+    useQueryClient: () => ({ setQueryData() {}, clear() {} }),
+    useMutation: () => ({ isPending: false, isError: false, error: null, reset() {}, mutate() {} }),
+  },
+};
+
+test("Relatório 3 / DEF01 e DEF02: Seus dados limita o calendário e oferece atalho à troca de e-mail", () => {
+  const { PersonalDataForm } = loadModule("src/components/profile/PersonalDataForm.tsx", {
+    ...profileMocks,
+    "react-hook-form": { useForm: () => ({ register: name => ({ name }), handleSubmit: () => () => {}, formState: { errors: {}, isDirty: false } }) },
+  });
+  const render = role => renderToStaticMarkup(React.createElement(PersonalDataForm, {
+    profile: { name: "Pessoa de teste", email: "current@test.local", role, phone: null, birthDate: null },
+  }));
+  const html = render("EXECUTOR");
+  const dateInput = html.match(/<input[^>]*type="date"[^>]*>/)?.[0];
+  assert.ok(dateInput);
+  assert.ok(dateInput.includes(`min="${dates.birthDateMinimum()}"`));
+  assert.ok(dateInput.includes(`max="${dates.birthDateToday()}"`));
+  assert.match(html, /href="#profile-email-change"/);
+  assert.doesNotMatch(render("ADMIN"), /href="#profile-email-change"/);
+});
+
+test("Relatório 3 / DEF02: troca de e-mail informa destino e campos dos dois códigos", () => {
+  for (const requested of ["", "new@test.local"]) {
+    let stateIndex = 0;
+    const { EmailChangeForm } = loadModule("src/components/profile/EmailChangeForm.tsx", {
+      ...profileMocks,
+      react: { ...React, useState: initial => [["", "", requested][stateIndex++] ?? initial, () => {}] },
+    });
+    const html = renderToStaticMarkup(React.createElement(EmailChangeForm, { currentEmail: "current@test.local" }));
+    assert.match(html, /id="profile-email-change"/);
+    assert.match(html, /current@test\.local/);
+    assert.match(html, /caixa de entrada/);
+    assert.match(html, /spam/);
+    if (requested) {
+      assert.match(html, /new@test\.local/);
+      assert.match(html, /name="currentEmailCode"/);
+      assert.match(html, /name="code"/);
+      assert.match(html, /10 minutos/);
+    } else {
+      assert.match(html, /Novo e-mail/);
+      assert.match(html, /Senha atual/);
+      assert.match(html, /Enviar códigos/);
+    }
+  }
+});

@@ -34,11 +34,16 @@ export function EmailChangeForm({ currentEmail }: { currentEmail: string }) {
   const error = requestedEmail ? confirm.error : send.error;
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-      <h2 className="text-xl font-bold text-slate-900">Alterar e-mail</h2>
+    <section id="profile-email-change" tabIndex={-1} aria-labelledby="profile-email-change-title"
+      className="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
+      <h2 id="profile-email-change-title" className="text-xl font-bold text-slate-900">Alterar e-mail</h2>
       <p className="mt-2 text-sm text-slate-600">
-        Confirme sua senha e os códigos enviados ao endereço atual e ao novo.
+        Informe o novo e-mail e sua senha atual. Enviaremos um código para {currentEmail} e outro para o novo endereço.
         Depois da troca, entre novamente com o novo e-mail.
+      </p>
+      <p className="mt-2 text-sm text-slate-600">
+        A verificação é feita nos dois e-mails: abra a caixa de entrada de cada endereço e copie o código no campo correspondente abaixo.
+        Confira também a pasta de spam. Sua localização não é usada nessa confirmação.
       </p>
       {requestedEmail ? (
         <form className="mt-4 space-y-4" onSubmit={(event) => {

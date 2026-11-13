@@ -1,6 +1,6 @@
 "use client";
 
-import { birthDateSchema, birthDateToday } from "@/validators/birthDateValidator";
+import { birthDateMinimum, birthDateSchema, birthDateToday } from "@/validators/birthDateValidator";
 import { isValidCpf } from "@/lib/cpf";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
@@ -351,6 +351,7 @@ export function CreateExecutorModal({
               id="executor-birth-date"
               type="date"
               max={birthDateToday()}
+              min={birthDateMinimum()}
               value={birthDate}
               onChange={(event) => setBirthDate(event.target.value)}
               disabled={loading}
