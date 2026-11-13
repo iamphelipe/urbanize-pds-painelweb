@@ -75,14 +75,14 @@ test("DF03: edição preserva a data salva e limita o calendário ao dia atual",
   assert.match(dateInput, /value="2000-02-29"/);
 });
 
-function renderDetails(executor = false, withActor = true) {
+function renderDetails(executor = false, withActor = true, historyOverride) {
   const request = {
     id: "request", description: "Roçagem do teste", status: "ASSIGNED_TO_EXECUTOR",
     priority: "NORMAL", categoryName: "Roçagem", street: "Rua 38",
     district: "Marista", city: "Goiânia", state: "GO",
     latitude: -16, longitude: -49, createdAt: "2026-11-01T12:00:00.000Z",
   };
-  const history = [{
+  const history = historyOverride ?? [{
     id: "entry", description: "Prioridade alterada de NORMAL para HIGH.",
     createdAt: "2026-11-04T16:46:31.000Z",
     changedBy: withActor ? { id: "actor", name: "Gestor responsável pelo teste", role: "MANAGER" } : null,
@@ -125,4 +125,58 @@ for (const executor of [false, true]) {
 
 test("DF02: histórico automático ou antigo sem ator não recebe um responsável inventado", () => {
   assert.match(renderDetails(false, false), /Não informado \(registro automático ou antigo\)/);
+});
+
+for (const executor of [false, true]) {
+  test(`D4-01: histórico ${executor ? "do executor" : "gerencial"} traduz prioridades e mostra cada mudança uma vez`, () => {
+    const events = [
+      ["NORMAL", "HIGH", "Normal", "Alta"],
+      ["HIGH", "NORMAL", "Alta", "Normal"],
+      ["LOW", "URGENT", "Baixa", "Urgente"],
+    ].map(([from, to, fromLabel, toLabel], index) => ({
+      id: "priority-" + index,
+      description: `Prioridade alterada de ${from} para ${to}.`,
+      // O backend inclui a mesma mensagem na observação; comparar depois de traduzir.
+      note: index === 1
+        ? `Prioridade alterada de ${fromLabel} para ${toLabel}.`
+        : `Prioridade alterada de ${from} para ${to}.`,
+      createdAt: `2026-11-04T16:46:${31 + index}.000Z`,
+      changedBy: { name: "Secretária de teste" },
+    }));
+    const html = renderDetails(executor, true, events);
+    for (const text of [
+      "Prioridade alterada de Normal para Alta.",
+      "Prioridade alterada de Alta para Normal.",
+      "Prioridade alterada de Baixa para Urgente.",
+    ]) assert.equal(html.split(text).length - 1, 1, text);
+    assert.doesNotMatch(html, /\b(?:NORMAL|HIGH|LOW|URGENT)\b/);
+    assert.equal(html.split("Responsável: Secretária de teste").length - 1, 3);
+  });
+}
+
+test("D4-01: executor preserva eventos separados, observações diferentes, autoria e datas", () => {
+  const events = [
+    {
+      id: "first", description: "Prioridade alterada de NORMAL para HIGH.",
+      note: "Atendimento antecipado por risco no local.",
+      createdAt: "2026-11-04T16:46:31.000Z", changedBy: { name: "Gestor de teste" },
+    },
+    {
+      id: "second", description: "Prioridade alterada de NORMAL para HIGH.",
+      createdAt: "2026-11-05T16:46:31.000Z", changedBy: { name: "Secretária de teste" },
+    },
+    {
+      id: "status", description: "Status alterado de IN_PROGRESS para WAITING_DEPARTMENT_VALIDATION.",
+      note: "Validação PENDING.",
+      createdAt: "2026-11-06T16:46:31.000Z", changedBy: null,
+    },
+  ];
+  const html = renderDetails(true, true, events);
+  assert.equal(html.split("Prioridade alterada de Normal para Alta.").length - 1, 2);
+  assert.match(html, /Atendimento antecipado por risco no local\./);
+  assert.match(html, /Validação Pendente\./);
+  assert.doesNotMatch(html, /\b(?:IN_PROGRESS|WAITING_DEPARTMENT_VALIDATION|PENDING)\b/);
+  for (const expected of ["Gestor de teste", "Secretária de teste", "04/11/2026", "05/11/2026", "06/11/2026", "Não informado (registro automático ou antigo)"]) {
+    assert.ok(html.includes(expected), expected);
+  }
 });
