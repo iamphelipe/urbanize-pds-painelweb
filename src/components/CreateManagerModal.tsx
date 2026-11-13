@@ -94,8 +94,8 @@ function CreateManagerModalContent({
         }
       }
 
-      if (normalizedName.length < 2) {
-        setError("O nome deve ter pelo menos 2 caracteres.");
+      if (normalizedName.length < 3) {
+        setError("O nome deve ter pelo menos 3 caracteres.");
         return;
       }
 

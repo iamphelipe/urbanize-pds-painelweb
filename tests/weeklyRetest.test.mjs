@@ -272,3 +272,33 @@ test("Relatório 3 / DEF02: troca de e-mail informa destino e campos dos dois c�
     }
   }
 });
+
+test("Urbanize 4 / DEF04: cadastro de gestor recusa menos de 3 caracteres no proxy", () => {
+  for (const name of ["", " ", "ab", " ab "]) {
+    assert.equal(apiValidators.managerCreateSchema.shape.name.safeParse(name).success, false, name);
+  }
+  assert.equal(apiValidators.managerCreateSchema.shape.name.parse(" Ana "), "Ana");
+});
+
+test("Urbanize 4 / DEF04: formulário de gestor recusa dois caracteres e envia nome válido", async () => {
+  for (const name of ["ab", "Ana"]) {
+    const states = [name, "new@test.local", "PdsRetesteNome!2026", "PdsRetesteNome!2026", "", "52998224725", "", "c645b3e1-ffdc-4f44-9854-54ec87388e7d", "", "", ""];
+    let index = 0, submitted = null;
+    const { CreateManagerModal } = loadModule("src/components/CreateManagerModal.tsx", {
+      react: { ...React, useState: () => { const i = index++; return [states[i], value => { states[i] = value; }]; }, useEffect() {} },
+      "@/components/LoadingSpinner": { LoadingSpinner: () => null },
+      "@tanstack/react-query": { useQuery: () => ({ data: { municipalities: [], pagination: { total: 0 } } }) },
+      "@/services/municipalityService": {},
+    });
+    const element = CreateManagerModal({ open: true, onClose() {}, async onSubmit(data) { submitted = data; } });
+    const content = element.type(element.props);
+    const findForm = node => !node || typeof node !== "object" ? null : node.type === "form" ? node : React.Children.toArray(node.props?.children).map(findForm).find(Boolean);
+    const form = findForm(content);
+    assert.ok(form);
+    await form.props.onSubmit({ preventDefault() {} });
+    if (name === "ab") {
+      assert.equal(submitted, null);
+      assert.match(states[10], /pelo menos 3 caracteres/);
+    } else assert.equal(submitted.name, "Ana");
+  }
+});

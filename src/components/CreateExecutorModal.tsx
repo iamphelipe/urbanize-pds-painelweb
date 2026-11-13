@@ -79,8 +79,8 @@ export function CreateExecutorModal({
       }
     }
 
-    if (normalizedName.length < 2) {
-      setErrorMessage("O nome deve ter pelo menos 2 caracteres.");
+    if (normalizedName.length < 3) {
+      setErrorMessage("O nome deve ter pelo menos 3 caracteres.");
       return;
     }
 

@@ -169,7 +169,7 @@ export const departmentListQuerySchema = z.object({
 
 export const departmentManagerCreateSchema = z
   .object({
-    name: z.string().trim().min(2).max(120),
+    name: z.string().trim().min(3, "O nome deve ter pelo menos 3 caracteres.").max(120),
     email: z.string().trim().email().max(180).toLowerCase(),
     password: z
       .string()
