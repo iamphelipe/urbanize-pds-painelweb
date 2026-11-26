@@ -243,7 +243,7 @@ test("Relatório 3 / DEF01 e DEF02: Seus dados limita o calendário e oferece at
   const dateInput = html.match(/<input[^>]*type="date"[^>]*>/)?.[0];
   assert.ok(dateInput);
   assert.ok(dateInput.includes(`min="${dates.birthDateMinimum()}"`));
-  assert.ok(dateInput.includes(`max="${dates.birthDateToday()}"`));
+  assert.ok(dateInput.includes(`max="${dates.adultBirthDateMaximum()}"`));
   assert.match(html, /href="#profile-email-change"/);
   assert.doesNotMatch(render("ADMIN"), /href="#profile-email-change"/);
 });
@@ -301,4 +301,25 @@ test("Urbanize 4 / DEF04: formulário de gestor recusa dois caracteres e envia n
       assert.match(states[10], /pelo menos 3 caracteres/);
     } else assert.equal(submitted.name, "Ana");
   }
+});
+
+test("Bateria 6 / DF02: perfil rejeita menor de idade e aceita data no limite", () => {
+  const { profileFormSchema } = loadModule("src/validators/profileValidator.ts");
+  const base = { name: "Pessoa de Teste", phone: "" };
+  assert.equal(profileFormSchema.safeParse({ ...base, birthDate: dates.birthDateToday() }).success, false);
+  assert.equal(profileFormSchema.safeParse({ ...base, birthDate: dates.adultBirthDateMaximum() }).success, true);
+  assert.equal(profileFormSchema.safeParse({ ...base, birthDate: "" }).success, true);
+  assert.equal(dates.adultBirthDateMaximum(new Date("2024-02-29T12:00:00Z")), "2006-02-28");
+});
+
+test("Bateria 6 / DEF03: Gestor vê as solicitações encaminhadas e os status zerados", () => {
+  const { ManagerStatusChart } = loadModule("src/components/dashboard/ManagerStatusChart.tsx");
+  const html = renderToStaticMarkup(React.createElement(ManagerStatusChart, {
+    breakdown: [
+      { status: "FORWARDED_TO_DEPARTMENT", total: 3 },
+      { status: "WAITING_DEPARTMENT_VALIDATION", total: 0 },
+    ],
+  }));
+  assert.match(html, /Encaminhada à Secretaria<\/span><span[^>]*>3<\/span>/);
+  assert.match(html, /Aguardando validação da Secretaria<\/span><span[^>]*>0<\/span>/);
 });

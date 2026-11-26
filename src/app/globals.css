@@ -634,6 +634,10 @@ body {
     transform 0.2s ease;
 }
 
+.urbanize-input.urbanize-input-with-password-toggle {
+  padding-right: 6.75rem;
+}
+
 .urbanize-input::placeholder {
   color: #94a3b8;
 }

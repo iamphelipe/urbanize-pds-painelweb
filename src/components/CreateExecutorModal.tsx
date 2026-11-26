@@ -2,6 +2,7 @@
 
 import { birthDateMinimum, birthDateSchema, birthDateToday } from "@/validators/birthDateValidator";
 import { isValidCpf } from "@/lib/cpf";
+import { PasswordVisibilityButton } from "@/components/PasswordVisibilityButton";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 import { useState } from "react";
@@ -27,7 +28,9 @@ export function CreateExecutorModal({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
+  const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
   const [phone, setPhone] = useState("");
   const [cpf, setCpf] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -55,7 +58,9 @@ export function CreateExecutorModal({
     setName("");
     setEmail("");
     setPassword("");
+    setShowPassword(false);
     setPasswordConfirmation("");
+    setShowPasswordConfirmation(false);
     setPhone("");
     setCpf("");
     setBirthDate("");
@@ -245,16 +250,24 @@ export function CreateExecutorModal({
               Senha inicial
             </label>
 
-            <input
-              id="executor-password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              disabled={loading}
-              autoComplete="new-password"
-              placeholder="Mínimo de 15 caracteres"
-              className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100 disabled:opacity-60"
-            />
+            <div className="relative">
+              <input
+                id="executor-password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                disabled={loading}
+                autoComplete="new-password"
+                placeholder="Mínimo de 15 caracteres"
+                className="w-full rounded-2xl border border-slate-200 py-3 pr-28 pl-4 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100 disabled:opacity-60"
+              />
+              <PasswordVisibilityButton
+                inputId="executor-password"
+                fieldLabel="senha inicial"
+                visible={showPassword}
+                onToggle={() => setShowPassword((current) => !current)}
+              />
+            </div>
 
             <p className="mt-1 text-xs text-slate-400">
               Use pelo menos 15 caracteres e evite senhas comuns.
@@ -269,18 +282,26 @@ export function CreateExecutorModal({
               Confirmar senha
             </label>
 
-            <input
-              id="executor-password-confirmation"
-              type="password"
-              value={passwordConfirmation}
-              onChange={(event) =>
-                setPasswordConfirmation(event.target.value)
-              }
-              disabled={loading}
-              autoComplete="new-password"
-              placeholder="Digite a senha novamente"
-              className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100 disabled:opacity-60"
-            />
+            <div className="relative">
+              <input
+                id="executor-password-confirmation"
+                type={showPasswordConfirmation ? "text" : "password"}
+                value={passwordConfirmation}
+                onChange={(event) =>
+                  setPasswordConfirmation(event.target.value)
+                }
+                disabled={loading}
+                autoComplete="new-password"
+                placeholder="Digite a senha novamente"
+                className="w-full rounded-2xl border border-slate-200 py-3 pr-28 pl-4 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100 disabled:opacity-60"
+              />
+              <PasswordVisibilityButton
+                inputId="executor-password-confirmation"
+                fieldLabel="confirmação da senha"
+                visible={showPasswordConfirmation}
+                onToggle={() => setShowPasswordConfirmation((current) => !current)}
+              />
+            </div>
 
             {passwordConfirmation && password !== passwordConfirmation && (
               <p className="mt-1 text-xs font-medium text-red-600">
