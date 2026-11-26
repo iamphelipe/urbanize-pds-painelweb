@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useAuthStore } from "@/store/authStore";
 
+import { getServiceRequestStatusLabel } from "@/lib/serviceRequestStatus";
 import { ManagerStatusChart } from "@/components/dashboard/ManagerStatusChart";
 import { ManagerCategoryChart } from "@/components/dashboard/ManagerCategoryChart";
 import { ManagerDistrictChart } from "@/components/dashboard/ManagerDistrictChart";
@@ -118,6 +119,7 @@ export default function DashboardPage() {
     },
   ];
 
+  const managerStatusBreakdown = (data as ManagerDashboardStats).statusBreakdown ?? [];
   const managerCards = [
     {
       title: "Solicitações",
@@ -127,38 +129,14 @@ export default function DashboardPage() {
       color: "from-violet-50 to-white",
       text: "text-violet-700",
     },
-    {
-      title: "Recebidas",
-      value: (data as ManagerDashboardStats).receivedRequests,
-      description: "Solicitações recebidas",
-      icon: "📥",
+    ...managerStatusBreakdown.map(({ status, total }) => ({
+      title: getServiceRequestStatusLabel(status),
+      value: total,
+      description: "Solicitações neste status",
+      icon: "📄",
       color: "from-blue-50 to-white",
       text: "text-blue-700",
-    },
-    {
-      title: "Em andamento",
-      value: (data as ManagerDashboardStats).inProgressRequests,
-      description: "Solicitações em execução",
-      icon: "🚧",
-      color: "from-orange-50 to-white",
-      text: "text-orange-700",
-    },
-    {
-      title: "Concluídas",
-      value: (data as ManagerDashboardStats).completedRequests,
-      description: "Solicitações finalizadas",
-      icon: "✅",
-      color: "from-emerald-50 to-white",
-      text: "text-emerald-700",
-    },
-    {
-      title: "Canceladas",
-      value: (data as ManagerDashboardStats).canceledRequests,
-      description: "Solicitações canceladas",
-      icon: "🚫",
-      color: "from-red-50 to-white",
-      text: "text-red-700",
-    },
+    })),
   ];
 
   const executorCards = [
@@ -348,16 +326,7 @@ export default function DashboardPage() {
 
       {role === "MANAGER" && (
         <section className="mt-8 grid gap-6 xl:grid-cols-2">
-          <ManagerStatusChart
-            receivedRequests={(data as ManagerDashboardStats).receivedRequests}
-            inProgressRequests={
-              (data as ManagerDashboardStats).inProgressRequests
-            }
-            completedRequests={
-              (data as ManagerDashboardStats).completedRequests
-            }
-            canceledRequests={(data as ManagerDashboardStats).canceledRequests}
-          />
+          <ManagerStatusChart breakdown={managerStatusBreakdown} />
 
           <ManagerCategoryChart
             categories={(data as ManagerDashboardStats).categories}

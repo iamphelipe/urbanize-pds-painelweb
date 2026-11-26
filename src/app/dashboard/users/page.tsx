@@ -266,7 +266,7 @@ function getRoleLabel(role: UserRole) {
         return "bg-amber-100 text-amber-700 border border-amber-200";
 
       case "DEPARTMENT_MANAGER":
-        return "bg-emerald-100 text-emerald-700 border border-emerald-200";
+        return "bg-emerald-100 text-emerald-800 border border-emerald-200 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200";
 
       case "CITIZEN":
         return "bg-sky-100 text-sky-700 border border-sky-200";
@@ -386,8 +386,9 @@ function getRoleLabel(role: UserRole) {
             </button>
           </div>
         )}
-        <div className="mt-6 flex animate-[fadeIn_0.5s_ease-out] flex-col gap-3 sm:flex-row">
+        <div className="mt-6 grid animate-[fadeIn_0.5s_ease-out] grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1fr)_auto_auto_auto]">
           <input
+            aria-label="Buscar por nome ou e-mail"
             value={searchInput}
             onChange={(event) => {
               const value = event.target.value;
@@ -405,16 +406,17 @@ function getRoleLabel(role: UserRole) {
               }
             }}
             placeholder="Buscar por nome ou e-mail..."
-            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
+            className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
           />
         {isAdmin && (
   <select
+    aria-label="Filtrar por cargo"
     value={roleFilter}
     onChange={(event) => {
       setPage(1);
       setRoleFilter(event.target.value as "ALL" | UserRole);
     }}
-    className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
+    className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
   >
     <option value="ALL">Todos os cargos</option>
     <option value="ADMIN">Administradores</option>
@@ -427,12 +429,13 @@ function getRoleLabel(role: UserRole) {
 
 {isManager && (
   <select
+    aria-label="Filtrar por cargo"
     value={roleFilter}
     onChange={(event) => {
       setPage(1);
       setRoleFilter(event.target.value as "ALL" | UserRole);
     }}
-    className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
+    className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
   >
     <option value="ALL">Todos os cargos</option>
     <option value="DEPARTMENT_MANAGER">Responsáveis de Secretaria</option>
@@ -442,6 +445,7 @@ function getRoleLabel(role: UserRole) {
 )}
 
           <select
+            aria-label="Filtrar por status"
             value={statusFilter}
             onChange={(event) => {
               setPage(1);
@@ -449,7 +453,7 @@ function getRoleLabel(role: UserRole) {
                 event.target.value as "ALL" | "ACTIVE" | "INACTIVE",
               );
             }}
-            className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
+            className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
           >
             <option value="ALL">Todos os status</option>
             <option value="ACTIVE">Ativos</option>
@@ -552,7 +556,7 @@ function getRoleLabel(role: UserRole) {
       }
       className={`rounded-xl px-3 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
         user.isActive
-          ? "bg-green-100 text-green-700 hover:bg-green-200"
+          ? "bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-950 dark:text-green-200 dark:hover:bg-green-900"
           : "bg-red-100 text-red-700 hover:bg-red-200"
       }`}
     >
@@ -562,7 +566,7 @@ function getRoleLabel(role: UserRole) {
     <span
       className={`rounded-xl px-3 py-2 text-sm font-semibold ${
         user.isActive
-          ? "bg-green-100 text-green-700"
+          ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200"
           : "bg-red-100 text-red-700"
       }`}
     >

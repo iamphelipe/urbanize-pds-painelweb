@@ -1,6 +1,6 @@
 "use client";
 
-import { birthDateMinimum, birthDateToday } from "@/validators/birthDateValidator";
+import { birthDateMinimum, adultBirthDateMaximum } from "@/validators/birthDateValidator";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 import { useState } from "react";
@@ -108,7 +108,7 @@ export function PersonalDataForm({ profile }: { profile: Profile }) {
         </p>
       </div>
 
-      <form className="mt-6 space-y-5" onSubmit={handleSubmit(onSubmit)}>
+      <form noValidate className="mt-6 space-y-5" onSubmit={handleSubmit(onSubmit)}>
         <div>
           <label
             htmlFor="profile-name"
@@ -213,14 +213,14 @@ export function PersonalDataForm({ profile }: { profile: Profile }) {
                 id="profile-birth-date"
                 type="date"
                 min={birthDateMinimum()}
-                max={birthDateToday()}
+                max={adultBirthDateMaximum()}
                 aria-describedby="profile-birth-date-help"
                 className={inputClassName}
                 {...register("birthDate")}
               />
             </div>
             <p id="profile-birth-date-help" className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-              Informe uma data real, de até 120 anos atrás.
+              A idade deve estar entre 18 e 120 anos.
             </p>
             {errors.birthDate && (
               <p className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">

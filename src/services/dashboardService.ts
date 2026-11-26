@@ -1,3 +1,4 @@
+import type { ServiceRequestStatus } from "@/types/serviceRequest";
 import { authenticatedFetch as fetch } from "@/lib/authenticatedFetch";
 
 export interface AdminDashboardStats {
@@ -12,6 +13,7 @@ export interface AdminDashboardStats {
 
 export interface ManagerDashboardStats {
   totalRequests: number;
+  statusBreakdown?: { status: ServiceRequestStatus; total: number }[];
   receivedRequests: number;
   pendingRequests: number;
   inProgressRequests: number;

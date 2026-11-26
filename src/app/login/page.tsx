@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordVisibilityButton } from "@/components/PasswordVisibilityButton";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -42,40 +43,6 @@ function LockIcon() {
     >
       <path d="M7 11V8a5 5 0 0 1 10 0v3" />
       <path d="M6 11h12v9H6z" />
-    </svg>
-  );
-}
-
-function EyeIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-5 w-5"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
-      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  );
-}
-
-function EyeOffIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-5 w-5"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
-      <path d="m3 3 18 18" />
-      <path d="M10.6 10.6A2 2 0 0 0 12 14a2 2 0 0 0 1.4-.6" />
-      <path d="M9.9 5.3A10.3 10.3 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-3 4.2" />
-      <path d="M6.5 6.8C3.6 8.8 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 4.1-.9" />
     </svg>
   );
 }
@@ -312,19 +279,15 @@ export default function LoginPage() {
                       aria-invalid={Boolean(errors.password)}
                       aria-describedby={errors.password ? "login-password-error" : undefined}
                       placeholder="Digite sua senha"
-                      className="urbanize-input pr-12"
+                      className="urbanize-input urbanize-input-with-password-toggle"
                     />
 
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((current) => !current)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-emerald-700"
-                      aria-label={
-                        showPassword ? "Ocultar senha" : "Mostrar senha"
-                      }
-                    >
-                      {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-                    </button>
+                    <PasswordVisibilityButton
+                      inputId="login-password"
+                      fieldLabel="senha"
+                      visible={showPassword}
+                      onToggle={() => setShowPassword((current) => !current)}
+                    />
                   </div>
 
                   {errors.password && (
