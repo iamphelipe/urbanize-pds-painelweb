@@ -323,3 +323,47 @@ test("Bateria 6 / DEF03: Gestor vê as solicitações encaminhadas e os status z
   assert.match(html, /Encaminhada à Secretaria<\/span><span[^>]*>3<\/span>/);
   assert.match(html, /Aguardando validação da Secretaria<\/span><span[^>]*>0<\/span>/);
 });
+
+test("cadastro de gestor identifica o campo inválido sem chamar o backend", async () => {
+  const forwarded = [];
+  const { POST } = loadModule("src/app/api/users/managers/route.ts", {
+    "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
+    "@/lib/apiSecurity": {
+      requireValidOrigin: async () => null,
+      requireAuthToken: async () => ({ token: "local-token" }),
+      parseBackendResponse: async (response) => response.json(),
+    },
+  }, async (_url, init) => {
+    forwarded.push(JSON.parse(init.body));
+    return Response.json({ ok: true }, { status: 201 });
+  });
+
+  const valid = {
+    name: "Gestor Teste",
+    email: "gestor@pds.test",
+    password: "Senha exclusiva de teste",
+    cpf: "52998224725",
+    municipalityId: "c645b3e1-ffdc-4f44-9854-54ec87388e7d",
+    birthDate: "1998-05-13",
+  };
+  const submit = (body) => POST(new Request("https://panel.test/api/users/managers", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }));
+
+  for (const [field, value, message] of [
+    ["municipalityId", "identificador-inválido", /prefeitura/],
+    ["birthDate", "13/05/1998", /data de nascimento/],
+    ["email", "gestor@pds", /e-mail/],
+  ]) {
+    const response = await submit({ ...valid, [field]: value });
+    assert.equal(response.status, 400);
+    const body = await response.json();
+    assert.match(body.message, message);
+    assert.deepEqual(body.errors.map((issue) => issue.field), [field]);
+  }
+  assert.deepEqual(forwarded, []);
+  assert.equal((await submit(valid)).status, 201);
+  assert.deepEqual(forwarded, [valid]);
+});
