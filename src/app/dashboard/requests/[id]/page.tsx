@@ -1,5 +1,7 @@
 "use client";
 
+import { AbuseReportCard } from "@/components/AbuseReportCard";
+
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { ServiceRequestRoutesButton } from "@/components/ServiceRequestRoutesButton";
 import { use, useEffect, useState } from "react";
@@ -356,6 +358,10 @@ export default function RequestDetailsPage({
           responsáveis e gerencie o andamento.
         </p>
       </div>
+
+      {(userRole === "MANAGER" || userRole === "DEPARTMENT_MANAGER") && (
+        <AbuseReportCard key={request.id} requestId={request.id} />
+      )}
 
       {successMessage && (
         <div className="mt-4 animate-[fadeIn_0.3s_ease-out] rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700">
