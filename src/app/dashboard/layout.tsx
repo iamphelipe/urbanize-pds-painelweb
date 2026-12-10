@@ -16,6 +16,7 @@ import {
   CircleUserRound,
   ClipboardList,
   HardHat,
+  Flag,
   Headset,
   LayoutDashboard,
   ListTodo,
@@ -39,6 +40,7 @@ const menuIconByHref: Record<string, LucideIcon> = {
   "/dashboard/support": Headset,
   "/dashboard/map": MapPinned,
   "/dashboard/users": UsersRound,
+  "/dashboard/abuse-reports": Flag,
   "/dashboard/municipalities": Building2,
   "/dashboard/reports": ChartNoAxesCombined,
   "/dashboard/departments": Network,
@@ -254,6 +256,7 @@ export default function DashboardLayout({
             },
             { label: "Mapa", href: "/dashboard/map" },
             { label: "Usuários", href: "/dashboard/users" },
+            { label: "Sinalizações de abuso", href: "/dashboard/abuse-reports" },
             ...(role === "ADMIN"
               ? [
                   { label: "Municípios", href: "/dashboard/municipalities" },
