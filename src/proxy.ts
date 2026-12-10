@@ -19,6 +19,7 @@ const ALLOWED_DASHBOARD_SECTIONS: Record<
     "/dashboard/requests",
     "/dashboard/map",
     "/dashboard/users",
+    "/dashboard/abuse-reports",
     "/dashboard/municipalities",
     "/dashboard/support",
     "/dashboard/profile",

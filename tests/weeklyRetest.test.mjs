@@ -107,7 +107,7 @@ function renderDetails(executor = false, withActor = true, historyOverride) {
   };
   for (const name of [
     "CompletionExecutionDetails", "LoadingSpinner", "ServiceRequestRoutesButton", "ConfirmModal",
-    "ReturnToManagerCard", "ForwardToDepartmentCard", "CompletionReviewActions", "DepartmentExecutionActions",
+    "AbuseReportCard", "ReturnToManagerCard", "ForwardToDepartmentCard", "CompletionReviewActions", "DepartmentExecutionActions",
   ]) mocks["@/components/" + name] = { [name]: () => null };
 
   const { default: Page } = loadModule(`src/app/dashboard/${executor ? "assigned-requests" : "requests"}/[id]/page.tsx`, mocks);
@@ -366,4 +366,23 @@ test("cadastro de gestor identifica o campo inválido sem chamar o backend", asy
   assert.deepEqual(forwarded, []);
   assert.equal((await submit(valid)).status, 201);
   assert.deepEqual(forwarded, [valid]);
+});
+
+test("Sinalizações de abuso abre pelo proxy somente para o Admin", () => {
+  const { NextRequest } = require("next/server");
+  const { proxy } = loadModule("src/proxy.ts");
+  const url = "https://painel.example.test/dashboard/abuse-reports";
+  const visit = (role) => proxy(new NextRequest(url, {
+    headers: role ? { cookie: `urbanize_role=${role}` } : {},
+  }));
+  assert.equal(visit("ADMIN").headers.get("location"), null);
+  assert.equal(visit("ADMIN").headers.get("cache-control"), "no-store");
+  for (const [role, path] of Object.entries({
+    MANAGER: "/dashboard",
+    DEPARTMENT_MANAGER: "/dashboard/requests",
+    EXECUTOR: "/dashboard/assigned-requests",
+  })) {
+    assert.equal(new URL(visit(role).headers.get("location")).pathname, path);
+  }
+  assert.equal(new URL(visit().headers.get("location")).pathname, "/login");
 });
