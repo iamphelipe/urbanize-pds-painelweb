@@ -103,22 +103,23 @@ export default function LoginPage() {
         new URLSearchParams(window.location.search).get("returnTo"),
         response.user.role,
       );
+      // Carregue um novo documento para aplicar a política de localização do painel.
       if (returnPath) {
-        router.push(returnPath);
+        window.location.replace(returnPath);
         return;
       }
 
       if (response.user.role === "EXECUTOR") {
-        router.push("/dashboard/assigned-requests");
+        window.location.replace("/dashboard/assigned-requests");
         return;
       }
 
       if (response.user.role === "DEPARTMENT_MANAGER") {
-        router.push("/dashboard/requests");
+        window.location.replace("/dashboard/requests");
         return;
       }
 
-      router.push("/dashboard");
+      window.location.replace("/dashboard");
     } catch (error) {
       if (error instanceof Error) {
         setErrorMessage(error.message);
