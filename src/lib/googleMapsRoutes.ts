@@ -3,10 +3,7 @@ export type CoordinateInput = number | string | null | undefined;
 export type GoogleMapsRouteError =
   | "MISSING_DESTINATION"
   | "INVALID_LATITUDE"
-  | "INVALID_LONGITUDE"
-  | "INVALID_ORIGIN";
-
-export type RouteCoordinates = { latitude: number; longitude: number };
+  | "INVALID_LONGITUDE";
 
 export type ValidatedRouteDestination =
   | {
@@ -82,68 +79,31 @@ export function validateRouteDestination(
   };
 }
 
+export function formatServiceRequestRouteAddress({
+  street, district, city, state, zipCode,
+}: { street?: string | null; district?: string | null; city?: string | null; state?: string | null; zipCode?: string | null }) {
+  if (!street?.trim() || !city?.trim()) return undefined;
+  return [street, district, city, state, zipCode, "Brasil"]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
 export function buildGoogleMapsRouteUrl(
   latitudeInput: CoordinateInput,
   longitudeInput: CoordinateInput,
-  origin?: RouteCoordinates | string,
+  destinationAddress?: string,
 ): GoogleMapsRouteResult {
-  const destination = validateRouteDestination(
-    latitudeInput,
-    longitudeInput,
-  );
+  const coordinates = validateRouteDestination(latitudeInput, longitudeInput);
+  const destination = coordinates.ok
+    ? `${coordinates.latitude},${coordinates.longitude}`
+    : destinationAddress?.trim() ?? "";
 
-  if (!destination.ok) {
-    return destination;
-  }
+  if (!coordinates.ok && !destination) return coordinates;
 
   const url = new URL("https://www.google.com/maps/dir/");
-  const params = new URLSearchParams({
-    api: "1",
-    destination: `${destination.latitude},${destination.longitude}`,
-    travelmode: "driving",
-  });
+  url.search = new URLSearchParams({ api: "1", destination, travelmode: "driving" }).toString();
 
-  if (typeof origin === "string") {
-    const address = origin.trim();
-    if (address.length < 3 || address.length > 200) {
-      return { ok: false, error: "INVALID_ORIGIN" };
-    }
-    params.set("origin", address);
-  } else if (origin) {
-    const coordinates = validateRouteDestination(origin.latitude, origin.longitude);
-    if (!coordinates.ok) return { ok: false, error: "INVALID_ORIGIN" };
-    params.set("origin", `${coordinates.latitude},${coordinates.longitude}`);
-  }
-  url.search = params.toString();
-
-  return {
-    ok: true,
-    url: url.toString(),
-  };
-}
-
-export function locateRouteOrigin(geolocation?: Pick<Geolocation, "getCurrentPosition">) {
-  return new Promise<RouteCoordinates & { accuracy: number }>((resolve, reject) => {
-    if (!geolocation) {
-      reject(new Error("Localização indisponível neste navegador. Informe outro ponto de partida."));
-      return;
-    }
-
-    geolocation.getCurrentPosition(
-      ({ coords }) => {
-        const result = validateRouteDestination(coords.latitude, coords.longitude);
-        if (!result.ok || !Number.isFinite(coords.accuracy) || coords.accuracy < 0 || coords.accuracy > 150) {
-          reject(new Error("A localização está imprecisa. Tente novamente ou informe outro ponto de partida."));
-          return;
-        }
-        resolve({ latitude: result.latitude, longitude: result.longitude, accuracy: coords.accuracy });
-      },
-      (error) => reject(new Error(
-        error.code === 1
-          ? "Permissão de localização negada. Informe outro ponto de partida."
-          : "Não foi possível obter sua posição. Tente novamente ou informe outro ponto de partida.",
-      )),
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 12_000 },
-    );
-  });
+  if (url.href.length > 2048) return { ok: false, error: "MISSING_DESTINATION" };
+  return { ok: true, url: url.href };
 }

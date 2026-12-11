@@ -34,6 +34,7 @@ function renderExecutorDetails(priority) {
     "@/components/CompletionExecutionDetails": { CompletionExecutionDetails: () => null },
     "@/components/LoadingSpinner": { LoadingSpinner: () => null },
     "@/components/ServiceRequestRoutesButton": { ServiceRequestRoutesButton: () => null },
+    "@/lib/googleMapsRoutes": loadModule("src/lib/googleMapsRoutes.ts"),
     "@/components/ConfirmModal": { ConfirmModal: () => null },
     "@/lib/mediaUrl": { getAuthenticatedMediaUrl: (value) => value },
     "@/lib/serviceRequestStatus": loadModule("src/lib/serviceRequestStatus.ts"),
