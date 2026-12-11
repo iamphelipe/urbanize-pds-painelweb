@@ -19,7 +19,7 @@ function loadGoogleMapsRoutesModule() {
   return testModule.exports;
 }
 
-const { buildGoogleMapsRouteUrl, formatServiceRequestRouteAddress, validateRouteDestination } =
+const { buildGoogleMapsRouteUrl, locateRouteOrigin, validateRouteDestination } =
   loadGoogleMapsRoutesModule();
 
 test("coordenadas válidas geram a URL oficial do Google Maps", () => {
@@ -78,22 +78,33 @@ test("a URL omite a origem e não adiciona coordenadas fictícias", () => {
   assert.equal(url.searchParams.get("destination"), "-23.5505,-46.6333");
 });
 
-test("usa o endereço da solicitação se não houver coordenadas válidas", () => {
-  const address = formatServiceRequestRouteAddress({
-    street: " Avenida A & B ", district: "Centro", city: "Goiânia", state: "GO", zipCode: "74000-000",
-  });
-  const route = buildGoogleMapsRouteUrl(91, undefined, address);
-  assert.equal(route.ok, true);
-  const url = new URL(route.url);
-  assert.equal(url.hostname, "www.google.com");
-  assert.equal(url.searchParams.get("destination"), "Avenida A & B, Centro, Goiânia, GO, 74000-000, Brasil");
-  assert.equal(url.searchParams.has("origin"), false);
+test("origem atual e manual são enviadas separadamente do destino da solicitação", () => {
+  for (const [origin, expected] of [
+    [{ latitude: -16.5, longitude: -49.1 }, "-16.5,-49.1"],
+    [" Rua A, 10 & Centro, Goiânia ", "Rua A, 10 & Centro, Goiânia"],
+  ]) {
+    const result = buildGoogleMapsRouteUrl(-16.7, -49.3, origin);
+    assert.equal(result.ok, true);
+    const url = new URL(result.url);
+    assert.equal(url.hostname, "www.google.com");
+    assert.equal(url.searchParams.get("origin"), expected);
+    assert.equal(url.searchParams.get("destination"), "-16.7,-49.3");
+  }
+  assert.equal(buildGoogleMapsRouteUrl(-16, -49, { latitude: 100, longitude: -49 }).error, "INVALID_ORIGIN");
+  assert.equal(buildGoogleMapsRouteUrl(-16, -49, " ").error, "INVALID_ORIGIN");
 });
 
-test("prioriza o ponto registrado e evita usar apenas a cidade como destino", () => {
-  const route = buildGoogleMapsRouteUrl(-16.7, -49.3, "Avenida A, Goiânia, GO");
-  assert.equal(new URL(route.url).searchParams.get("destination"), "-16.7,-49.3");
-  assert.equal(formatServiceRequestRouteAddress({ city: "Goiânia", state: "GO" }), undefined);
-  assert.equal(buildGoogleMapsRouteUrl(undefined, null, " ").ok, false);
-  assert.equal(buildGoogleMapsRouteUrl(undefined, null, "ã".repeat(500)).ok, false);
+test("usa uma posição nova e rejeita GPS impreciso ou permissão negada", async () => {
+  const position = (accuracy) => ({
+    getCurrentPosition(resolve, _reject, options) {
+      assert.equal(options.enableHighAccuracy, true);
+      assert.equal(options.maximumAge, 0);
+      assert.ok(options.timeout > 0);
+      resolve({ coords: { latitude: -16.5, longitude: -49.1, accuracy } });
+    },
+  });
+  assert.deepEqual(await locateRouteOrigin(position(25)), { latitude: -16.5, longitude: -49.1, accuracy: 25 });
+  await assert.rejects(locateRouteOrigin(position(250)), /imprecisa/);
+  await assert.rejects(locateRouteOrigin({ getCurrentPosition(_resolve, reject) { reject({ code: 1 }); } }), /negada/);
+  await assert.rejects(locateRouteOrigin(), /indisponível/);
 });

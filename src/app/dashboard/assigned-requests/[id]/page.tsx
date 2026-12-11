@@ -3,7 +3,6 @@ import { CompletionExecutionDetails } from "@/components/CompletionExecutionDeta
 
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { ServiceRequestRoutesButton } from "@/components/ServiceRequestRoutesButton";
-import { formatServiceRequestRouteAddress } from "@/lib/googleMapsRoutes";
 
 import {
   ChangeEvent,
@@ -349,7 +348,7 @@ export default function AssignedRequestDetailsPage({ params }: PageProps) {
             <ServiceRequestRoutesButton
               latitude={request.latitude}
               longitude={request.longitude}
-              destinationAddress={formatServiceRequestRouteAddress(request)}
+              destinationAddress={[request.street, request.district, `${request.city}/${request.state}`].filter(Boolean).join(", ")}
             />
           </div>
         </div>

@@ -4,7 +4,6 @@ import { AbuseReportCard } from "@/components/AbuseReportCard";
 
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { ServiceRequestRoutesButton } from "@/components/ServiceRequestRoutesButton";
-import { formatServiceRequestRouteAddress } from "@/lib/googleMapsRoutes";
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -425,7 +424,7 @@ export default function RequestDetailsPage({
           <ServiceRequestRoutesButton
             latitude={request.latitude}
             longitude={request.longitude}
-            destinationAddress={formatServiceRequestRouteAddress(request)}
+            destinationAddress={[request.street, request.district, `${request.city}/${request.state}`].filter(Boolean).join(", ")}
           />
         </div>
 
