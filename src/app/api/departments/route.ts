@@ -32,6 +32,8 @@ export async function GET(request: NextRequest) {
       limit: String(query.data.limit),
     });
 
+    if (query.data.municipalityId) searchParams.set("municipalityId", query.data.municipalityId);
+
     if (query.data.search) {
       searchParams.set("search", query.data.search);
     }

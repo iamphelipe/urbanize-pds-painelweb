@@ -4,6 +4,7 @@ import {
   ACCESS_TOKEN_COOKIE_NAME,
   REFRESH_TOKEN_COOKIE_NAME,
   ROLE_COOKIE_NAME,
+  TEMPORARY_PASSWORD_COOKIE,
   getRefreshTokenClearCookieOptions,
 } from "@/lib/authCookies";
 import {
@@ -20,6 +21,7 @@ const ALLOWED_DASHBOARD_SECTIONS: Record<
     "/dashboard/map",
     "/dashboard/users",
     "/dashboard/abuse-reports",
+    "/dashboard/departments",
     "/dashboard/municipalities",
     "/dashboard/support",
     "/dashboard/profile",
@@ -99,10 +101,15 @@ export function proxy(request: NextRequest) {
   const isDashboardRoute = pathname.startsWith("/dashboard");
   const isAccountReactivationPage = pathname === "/conta/reativar";
   const isPasswordRecoveryPage = pathname === "/recuperar-senha";
+  const isTemporaryPasswordPage = pathname === "/trocar-senha";
 
   const hasPanelAccess = isPanelUserRole(role);
   const hasActiveAccessToken = Boolean(token && hasPanelAccess);
   const hasRenewableSessionMarker = hasPanelAccess;
+
+  if (isDashboardRoute && request.cookies.has(TEMPORARY_PASSWORD_COOKIE)) {
+    return NextResponse.redirect(new URL("/trocar-senha", request.url));
+  }
 
   if (
     isDashboardRoute &&
@@ -143,12 +150,12 @@ export function proxy(request: NextRequest) {
   if (
     isDashboardRoute ||
     isAccountReactivationPage ||
-    isPasswordRecoveryPage
+    isPasswordRecoveryPage || isTemporaryPasswordPage
   ) {
     response.headers.set("Cache-Control", "no-store");
   }
 
-  if (isAccountReactivationPage || isPasswordRecoveryPage) {
+  if (isAccountReactivationPage || isPasswordRecoveryPage || isTemporaryPasswordPage) {
     response.headers.set("Referrer-Policy", "no-referrer");
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   }
@@ -161,6 +168,7 @@ export const config = {
     "/login",
     "/conta/reativar",
     "/recuperar-senha",
+    "/trocar-senha",
     "/dashboard/:path*",
   ],
 };

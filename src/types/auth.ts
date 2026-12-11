@@ -21,6 +21,4 @@ export interface User {
   department: DepartmentSummary | null;
 }
 
-export interface LoginResponse {
-  user: User;
-}
+export type LoginResponse = { user: User; passwordChangeRequired?: false } | { passwordChangeRequired: true };

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminUserAccessModal } from "@/components/AdminUserAccessModal";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,7 +32,6 @@ export default function UsersPage() {
   const loggedUser = useAuthStore((state) => state.user);
 
   const isAdmin = loggedUser?.role === "ADMIN";
-  const isManager = loggedUser?.role === "MANAGER";
 
   const [page, setPage] = useState(1);
 
@@ -47,7 +47,16 @@ export default function UsersPage() {
 
   const [errorMessage, setErrorMessage] = useState("");
 
-  const [roleFilter, setRoleFilter] = useState<"ALL" | UserRole>("ALL");
+  const [roleFilter, setRoleFilter] = useState<UserRole | null>(null);
+  const activeRole = roleFilter ?? (isAdmin ? "MANAGER" : "DEPARTMENT_MANAGER");
+  const [adminAction, setAdminAction] = useState<{ user: User; action: "password" | "department" } | null>(null);
+  const roleGroups: { role: UserRole; label: string }[] = [
+    { role: "MANAGER", label: "Gestores" },
+    { role: "DEPARTMENT_MANAGER", label: "Responsáveis de secretaria" },
+    { role: "EXECUTOR", label: "Executores" },
+    { role: "CITIZEN", label: "Cidadãos" },
+    { role: "ADMIN", label: "Administradores" },
+  ];
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | "ACTIVE" | "INACTIVE"
   >("ALL");
@@ -67,13 +76,13 @@ export default function UsersPage() {
   });
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["users", search, page, roleFilter, statusFilter],
+    queryKey: ["users", loggedUser?.id, search, page, activeRole, statusFilter],
     queryFn: () =>
       listUsers({
         search,
         page,
         limit: 10,
-        role: roleFilter === "ALL" ? undefined : roleFilter,
+        role: activeRole,
         isActive:
           statusFilter === "ALL" ? undefined : statusFilter === "ACTIVE",
       }),
@@ -386,7 +395,19 @@ function getRoleLabel(role: UserRole) {
             </button>
           </div>
         )}
-        <div className="mt-6 grid animate-[fadeIn_0.5s_ease-out] grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1fr)_auto_auto_auto]">
+        {adminAction && (
+          <AdminUserAccessModal {...adminAction} onClose={() => setAdminAction(null)} />
+        )}
+        <nav aria-label="Perfis de usuários" className="mt-6 flex flex-wrap gap-2">
+          {roleGroups.filter(({ role }) => isAdmin || (role !== "MANAGER" && role !== "ADMIN")).map(({ role, label }) => (
+            <button key={role} type="button" aria-pressed={activeRole === role}
+              onClick={() => { setRoleFilter(role); setPage(1); }}
+              className={`rounded-xl border px-4 py-2 text-sm font-semibold ${activeRole === role ? "bg-green-700 text-white" : "bg-white text-slate-700"}`}>
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="mt-6 grid animate-[fadeIn_0.5s_ease-out] grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1fr)_auto_auto]">
           <input
             aria-label="Buscar por nome ou e-mail"
             value={searchInput}
@@ -408,42 +429,6 @@ function getRoleLabel(role: UserRole) {
             placeholder="Buscar por nome ou e-mail..."
             className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
           />
-        {isAdmin && (
-  <select
-    aria-label="Filtrar por cargo"
-    value={roleFilter}
-    onChange={(event) => {
-      setPage(1);
-      setRoleFilter(event.target.value as "ALL" | UserRole);
-    }}
-    className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
-  >
-    <option value="ALL">Todos os cargos</option>
-    <option value="ADMIN">Administradores</option>
-    <option value="MANAGER">Gestores</option>
-    <option value="DEPARTMENT_MANAGER">Responsáveis de Secretaria</option>
-    <option value="CITIZEN">Cidadãos</option>
-    <option value="EXECUTOR">Executores</option>
-  </select>
-)}
-
-{isManager && (
-  <select
-    aria-label="Filtrar por cargo"
-    value={roleFilter}
-    onChange={(event) => {
-      setPage(1);
-      setRoleFilter(event.target.value as "ALL" | UserRole);
-    }}
-    className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
-  >
-    <option value="ALL">Todos os cargos</option>
-    <option value="DEPARTMENT_MANAGER">Responsáveis de Secretaria</option>
-    <option value="CITIZEN">Cidadãos</option>
-    <option value="EXECUTOR">Executores</option>
-  </select>
-)}
-
           <select
             aria-label="Filtrar por status"
             value={statusFilter}
@@ -590,6 +575,14 @@ function getRoleLabel(role: UserRole) {
                     >
                       Editar
                     </button>
+                    {isAdmin && user.isActive && ["MANAGER", "DEPARTMENT_MANAGER", "EXECUTOR"].includes(user.role) && (
+                      <button type="button" onClick={() => setAdminAction({ user, action: "password" })}
+                        className="ml-2 rounded-xl border px-3 py-2 text-sm font-semibold">Senha temporária</button>
+                    )}
+                    {isAdmin && user.role === "EXECUTOR" && (
+                      <button type="button" onClick={() => setAdminAction({ user, action: "department" })}
+                        className="ml-2 rounded-xl border px-3 py-2 text-sm font-semibold">Vincular secretaria</button>
+                    )}
                   </td>
                 </tr>
               ))}

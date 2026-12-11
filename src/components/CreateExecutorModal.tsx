@@ -15,6 +15,7 @@ import {
 import { formatCpf, formatPhone, onlyNumbers } from "@/utils/format";
 
 interface CreateExecutorModalProps {
+  departmentId?: string;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -22,6 +23,7 @@ interface CreateExecutorModalProps {
 export function CreateExecutorModal({
   isOpen,
   onClose,
+  departmentId,
 }: CreateExecutorModalProps) {
   const queryClient = useQueryClient();
 
@@ -136,6 +138,7 @@ export function CreateExecutorModal({
     }
 
     const data: CreateExecutorData = {
+      ...(departmentId && { departmentId }),
       name: normalizedName,
       email: normalizedEmail,
       password,

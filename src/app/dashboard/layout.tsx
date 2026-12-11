@@ -260,6 +260,7 @@ export default function DashboardLayout({
             ...(role === "ADMIN"
               ? [
                   { label: "Municípios", href: "/dashboard/municipalities" },
+                  { label: "Secretarias", href: "/dashboard/departments" },
                   { label: "Perfil", href: "/dashboard/profile" },
                 ]
               : []),
