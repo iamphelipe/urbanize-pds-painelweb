@@ -30,7 +30,7 @@ test("estrutura: o mapa mantém os marcadores e o link de detalhes", () => {
   assert.match(mapSource, /Ver detalhes da solicitação/);
 });
 
-test("estrutura: o link externo mantém as proteções de navegação", () => {
+test("estrutura: a rota com origem manual mantém as proteções do link externo", () => {
   const buttonSource = readSource(
     "src/components/ServiceRequestRoutesButton.tsx",
   );
@@ -38,8 +38,6 @@ test("estrutura: o link externo mantém as proteções de navegação", () => {
   assert.match(buttonSource, /<a\s+href=\{route\.url\}/);
   assert.match(buttonSource, /target="_blank"/);
   assert.match(buttonSource, /rel="noopener noreferrer"/);
-  assert.doesNotMatch(buttonSource, /window\.open/);
-  assert.doesNotMatch(buttonSource, /pop-up bloqueado|popup bloqueado/i);
 });
 
 test("estrutura: o proxy mantém o mapa restrito a ADMIN e MANAGER", () => {

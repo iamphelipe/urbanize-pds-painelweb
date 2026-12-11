@@ -15,10 +15,7 @@ import {
   buildGoogleMapsRouteUrl,
   locateRouteOrigin,
   type CoordinateInput,
-  type RouteCoordinates,
 } from "@/lib/googleMapsRoutes";
-
-type RouteOrigin = "CURRENT_LOCATION" | "MANUAL";
 
 interface ServiceRequestRoutesButtonProps {
   latitude: CoordinateInput;
@@ -46,24 +43,24 @@ function ServiceRequestRoutesDialog({
 }: ServiceRequestRoutesDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
-  const originName = useId();
   const addressId = useId();
-  const [origin, setOrigin] = useState<RouteOrigin>("CURRENT_LOCATION");
+  const [showManualOrigin, setShowManualOrigin] = useState(false);
   const [manualAddress, setManualAddress] = useState("");
-  const [position, setPosition] = useState<(RouteCoordinates & { accuracy: number }) | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState("");
-  const start = origin === "MANUAL" ? manualAddress.trim() : position;
+  const start = showManualOrigin ? manualAddress.trim() : "";
   const route = start ? buildGoogleMapsRouteUrl(latitude, longitude, start) : null;
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
+  const locationAttempt = useRef({ id: 0, pending: false });
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
   useEffect(() => {
+    const attemptState = locationAttempt.current;
     const previouslyFocusedElement =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
@@ -112,6 +109,7 @@ function ServiceRequestRoutesDialog({
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
+      attemptState.id++;
       window.clearTimeout(focusTimer);
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
@@ -126,16 +124,49 @@ function ServiceRequestRoutesDialog({
   }
 
   async function handleLocate() {
-    setPosition(null);
+    const state = locationAttempt.current;
+    if (state.pending) return;
+    const attempt = ++state.id;
+    state.pending = true;
+    setShowManualOrigin(false);
     setLocationError("");
     setLocating(true);
     try {
-      setPosition(await locateRouteOrigin(navigator.geolocation));
+      // Aguarde a permissão com o painel em primeiro plano.
+      const position = await locateRouteOrigin(navigator.geolocation);
+      if (attempt !== state.id) return;
+
+      const currentRoute = buildGoogleMapsRouteUrl(latitude, longitude, position);
+      if (!currentRoute.ok) throw new Error("Não foi possível montar a rota para esta solicitação.");
+
+      // A permissão pode demorar mais que a janela de ativação do clique.
+      const mapsTab = window.open("about:blank", "_blank");
+      if (!mapsTab) {
+        window.location.assign(currentRoute.url);
+        return;
+      }
+
+      mapsTab.opener = null;
+      mapsTab.location.replace(currentRoute.url);
+      onCloseRef.current();
     } catch (error) {
-      setLocationError(error instanceof Error ? error.message : "Não foi possível obter sua posição.");
+      if (attempt === state.id) {
+        setLocationError(error instanceof Error ? error.message : "Não foi possível obter sua posição.");
+      }
     } finally {
-      setLocating(false);
+      if (attempt === state.id) {
+        state.pending = false;
+        setLocating(false);
+      }
     }
+  }
+
+  function handleManualOrigin() {
+    locationAttempt.current.id++;
+    locationAttempt.current.pending = false;
+    setLocating(false);
+    setLocationError("");
+    setShowManualOrigin(true);
   }
 
   return (
@@ -173,57 +204,28 @@ function ServiceRequestRoutesDialog({
               <fieldset className="space-y-2">
                 <legend className="sr-only">Origem do deslocamento</legend>
 
-                <label className="flex cursor-pointer gap-3 rounded-xl border border-slate-200 p-3 transition hover:bg-slate-50">
-                  <input
-                    type="radio"
-                    name={originName}
-                    value="CURRENT_LOCATION"
-                    checked={origin === "CURRENT_LOCATION"}
-                    onChange={() => setOrigin("CURRENT_LOCATION")}
-                    className="mt-1 h-4 w-4 accent-green-700"
-                  />
-
+                <button type="button" onClick={handleLocate} disabled={locating}
+                  className="flex w-full items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-3 text-left transition hover:border-green-600 focus-visible:ring-4 focus-visible:ring-green-100 disabled:opacity-60 dark:border-green-900 dark:bg-green-950/40">
+                  <Navigation className="mt-1 size-4 shrink-0 text-green-700 dark:text-green-300" aria-hidden="true" />
                   <span>
-                    <span className="block font-semibold text-slate-800">
-                      Minha localização atual
-                    </span>
-                    <span className="mt-1 block text-xs leading-5 text-slate-500">
-                      Use a posição do dispositivo, com sua permissão.
-                    </span>
+                    <span className="block font-semibold text-slate-800">Minha localização atual</span>
+                    <span className="mt-1 block text-xs leading-5 text-slate-500">Use a posição do dispositivo e abra a rota no Google Maps.</span>
                   </span>
-                </label>
+                </button>
 
-                <label className="flex cursor-pointer gap-3 rounded-xl border border-slate-200 p-3 transition hover:bg-slate-50">
-                  <input
-                    type="radio"
-                    name={originName}
-                    value="MANUAL"
-                    checked={origin === "MANUAL"}
-                    onChange={() => setOrigin("MANUAL")}
-                    className="mt-1 h-4 w-4 accent-green-700"
-                  />
-
+                <button type="button" aria-expanded={showManualOrigin} onClick={handleManualOrigin}
+                  className="flex w-full items-start gap-3 rounded-xl border border-slate-200 p-3 text-left transition hover:bg-slate-50 focus-visible:ring-4 focus-visible:ring-green-100">
+                  <span aria-hidden="true" className="mt-1 size-4 shrink-0 rounded-full border border-slate-400" />
                   <span>
-                    <span className="block font-semibold text-slate-800">
-                      Escolher outra origem
-                    </span>
-                    <span className="mt-1 block text-xs leading-5 text-slate-500">
-                      Digite o endereço de partida.
-                    </span>
+                    <span className="block font-semibold text-slate-800">Escolher outra origem</span>
+                    <span className="mt-1 block text-xs leading-5 text-slate-500">Digite o endereço de partida.</span>
                   </span>
-                </label>
+                </button>
               </fieldset>
 
-              {origin === "CURRENT_LOCATION" ? (
-                <div className="space-y-2">
-                  <button type="button" onClick={handleLocate} disabled={locating}
-                    className="rounded-xl border border-blue-500 px-3 py-2 text-sm font-semibold text-blue-700 disabled:opacity-50">
-                    {locating ? "Buscando posição…" : "Localizar minha posição"}
-                  </button>
-                  {position && <p role="status">Posição obtida (precisão estimada: {Math.ceil(position.accuracy)} m).</p>}
-                  {locationError && <p role="alert" className="text-red-700">{locationError}</p>}
-                </div>
-              ) : (
+              {locating && <p role="status">Buscando sua posição…</p>}
+              {locationError && <p role="alert" className="text-red-700 dark:text-red-300">{locationError}</p>}
+              {showManualOrigin && (
                 <div>
                   <label htmlFor={addressId} className="font-semibold">Endereço de partida</label>
                   <input id={addressId} value={manualAddress} maxLength={200}

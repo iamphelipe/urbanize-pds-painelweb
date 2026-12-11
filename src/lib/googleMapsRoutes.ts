@@ -140,7 +140,7 @@ export function locateRouteOrigin(geolocation?: Pick<Geolocation, "getCurrentPos
       },
       (error) => reject(new Error(
         error.code === 1
-          ? "Permissão de localização negada. Informe outro ponto de partida."
+          ? "Permissão de localização negada. Libere a localização nas configurações deste site ou escolha outra origem."
           : "Não foi possível obter sua posição. Tente novamente ou informe outro ponto de partida.",
       )),
       { enableHighAccuracy: true, maximumAge: 0, timeout: 12_000 },

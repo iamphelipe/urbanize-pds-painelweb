@@ -56,6 +56,13 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // A política se aplica ao documento inicial, inclusive na navegação pelo App Router.
+        source: "/dashboard/:path*",
+        headers: [
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self)" },
+        ],
+      },
     ];
   },
 };
