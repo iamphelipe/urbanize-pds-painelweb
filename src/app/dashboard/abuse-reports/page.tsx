@@ -17,6 +17,9 @@ type Item = {
   reviewedAt: string | null;
   decisionNote: string | null;
   suspensionUntil: string | null;
+  revokedAt?: string | null;
+  revocationNote?: string | null;
+  revokedBy?: { name: string } | null;
   reviewer: { name: string } | null;
   reporter: { name: string; role: string } | null;
   serviceRequest: {
@@ -32,6 +35,44 @@ const formatDate = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo",
 });
 const date = (value: string) => formatDate.format(new Date(value));
+
+function RevokeForm({ id, onRevoked }: { id: string; onRevoked: (message: string) => void }) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const justification = note.trim();
+    if (busy || justification.length < 10) return;
+    setBusy(true);
+    setError("");
+    try {
+      onRevoked(await submitAbuseAction(`/api/abuse-reports/${id}/revoke-suspension`, { note: justification }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível revogar a suspensão.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className="mt-4">
+      <summary className="cursor-pointer font-semibold text-green-800 dark:text-green-300">Revogar suspensão</summary>
+      <form className="mt-3 grid max-w-xl gap-3" onSubmit={submit}>
+        <p className="text-sm text-slate-600">O cidadão poderá enviar novas solicitações imediatamente, desde que não tenha outra suspensão ativa. A decisão original ficará no histórico.</p>
+        <label className="grid gap-1">Justificativa da revogação
+          <textarea required minLength={10} maxLength={500} rows={3} value={note}
+            onChange={(event) => setNote(event.target.value)} className={moderationInput} />
+        </label>
+        {error && <p role="alert" className="text-red-700 dark:text-red-300">{error}</p>}
+        <button className={`justify-self-start ${moderationButton}`} disabled={busy || note.trim().length < 10}>
+          {busy ? "Revogando…" : "Confirmar revogação"}
+        </button>
+      </form>
+    </details>
+  );
+}
 
 function ReviewForm({ item, onReviewed }: { item: Item; onReviewed: (message: string) => void }) {
   const [action, setAction] = useState("DISMISS");
@@ -90,7 +131,7 @@ export default function AbuseReportsPage() {
     queryFn: async ({ signal }) => {
       const response = await authenticatedFetch(`/api/abuse-reports?status=${status}&page=${page}`, { signal, cache: "no-store" });
       if (!response.ok) throw new Error("Não foi possível carregar as sinalizações.");
-      return response.json() as Promise<{ items: Item[]; hasNext: boolean; checkedAt: string }>;
+      return response.json() as Promise<{ items: Item[]; hasNext: boolean; checkedAt: string; canRevokeSuspensions?: boolean }>;
     },
   });
 
@@ -115,6 +156,11 @@ export default function AbuseReportsPage() {
       {queue.data?.items.map((item) => {
         const { serviceRequest } = item;
         const until = serviceRequest.citizen?.requestSuspendedUntil;
+        const checkedAt = Date.parse(queue.data.checkedAt);
+        const hasActiveSuspension = item.status === "SUSPENDED" && !item.revokedAt &&
+          item.suspensionUntil && Date.parse(item.suspensionUntil) > checkedAt;
+        const canRevoke = queue.data.canRevokeSuspensions && hasActiveSuspension &&
+          serviceRequest.citizen?.role === "CITIZEN";
         return (
           <article key={item.id} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-sm">
             <h2 className="text-lg font-semibold">{abuseReasons[item.reason]}</h2>
@@ -123,10 +169,10 @@ export default function AbuseReportsPage() {
             </p>
             <p className="whitespace-pre-wrap break-words">{item.note}</p>
             <p>Cidadão: {serviceRequest.citizen?.name ?? "Cadastro indisponível"}</p>
-            <Link href={`/dashboard/requests/${serviceRequest.id}`} className="text-green-800 underline">
+            <Link href={`/dashboard/requests/${serviceRequest.id}`} className="text-green-800 underline dark:text-green-300">
               Ver solicitação · {serviceRequest.categoryName} · {serviceRequest.city}/{serviceRequest.state}
             </Link>
-            {until && new Date(until).getTime() > new Date(queue.data.checkedAt).getTime() && <p>Novos envios suspensos até {date(until)} (Brasília).</p>}
+            {until && Date.parse(until) > checkedAt && <p>Novos envios suspensos até {date(until)} (Brasília).</p>}
             {item.status === "PENDING" ? (
               <ReviewForm item={item} onReviewed={(message) => {
                 setNotice(message);
@@ -139,6 +185,18 @@ export default function AbuseReportsPage() {
                 <p>{item.reviewer?.name ?? "Conta removida"}{item.reviewedAt && ` · ${date(item.reviewedAt)}`}</p>
                 <p className="whitespace-pre-wrap break-words">{item.decisionNote}</p>
                 {item.suspensionUntil && <p>Prazo registrado: {date(item.suspensionUntil)} (Brasília)</p>}
+                {item.revokedAt ? (
+                  <div className="mt-3 space-y-1 rounded-xl border border-green-200 p-3 dark:border-green-900">
+                    <p className="font-semibold text-green-800 dark:text-green-300">Suspensão revogada</p>
+                    <p>{item.revokedBy?.name ?? "Conta removida"} · {date(item.revokedAt)} (Brasília)</p>
+                    <p className="whitespace-pre-wrap break-words">{item.revocationNote}</p>
+                  </div>
+                ) : (
+                  canRevoke && <RevokeForm id={item.id} onRevoked={(message) => {
+                    setNotice(message);
+                    void queue.refetch();
+                  }} />
+                )}
               </div>
             )}
           </article>
