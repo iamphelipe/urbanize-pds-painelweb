@@ -1,5 +1,6 @@
 "use client";
 
+import { UserDetailsModal } from "@/components/UserDetailsModal";
 import { AdminUserAccessModal } from "@/components/AdminUserAccessModal";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
@@ -40,6 +41,7 @@ export default function UsersPage() {
 
   const [successMessage, setSuccessMessage] = useState("");
 
+  const [detailsUser, setDetailsUser] = useState<User | null>(null);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
 
@@ -319,10 +321,29 @@ function getRoleLabel(role: UserRole) {
         }
       />
 
+      {detailsUser && <UserDetailsModal key={detailsUser.id} user={detailsUser}
+        canReadAddress={isAdmin} onClose={() => setDetailsUser(null)} />}
+
       <EditUserModal
         open={editModalOpen}
         user={selectedUser}
         loading={updateUserMutation.isPending}
+        accessActions={isAdmin && selectedUser && (
+          (selectedUser.isActive && ["MANAGER", "DEPARTMENT_MANAGER", "EXECUTOR"].includes(selectedUser.role)) ||
+          selectedUser.role === "EXECUTOR"
+        ) ? (
+          <section className="mt-5 space-y-3 border-t border-slate-200 pt-5">
+            <h3 className="text-sm font-semibold text-slate-700">Acesso e vínculo</h3>
+            <div className="flex flex-wrap gap-2">
+              {selectedUser.isActive && <button type="button" disabled={updateUserMutation.isPending}
+                onClick={() => setAdminAction({ user: selectedUser, action: "password" })}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Senha temporária</button>}
+              {selectedUser.role === "EXECUTOR" && <button type="button" disabled={updateUserMutation.isPending}
+                onClick={() => setAdminAction({ user: selectedUser, action: "department" })}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Vincular secretaria</button>}
+            </div>
+          </section>
+        ) : undefined}
         onClose={() => {
           setEditModalOpen(false);
           setSelectedUser(null);
@@ -346,7 +367,7 @@ function getRoleLabel(role: UserRole) {
         }}
       />
 
-      <main className="animate-[fadeIn_0.6s_ease-out]">
+      <main className="min-w-0 animate-[fadeIn_0.6s_ease-out]">
         <div className="rounded-3xl border border-green-100 bg-gradient-to-r from-green-700 to-emerald-600 p-8 text-white shadow-xl shadow-green-900/10">
           <p className="text-sm font-medium text-green-100">
             Gestão de usuários
@@ -398,7 +419,7 @@ function getRoleLabel(role: UserRole) {
         {adminAction && (
           <AdminUserAccessModal {...adminAction} onClose={() => setAdminAction(null)} />
         )}
-        <nav aria-label="Perfis de usuários" className="mt-6 flex flex-wrap gap-2">
+        <nav aria-label="Perfis de usuários" className="mt-6 flex min-w-0 flex-wrap gap-2">
           {roleGroups.filter(({ role }) => isAdmin || (role !== "MANAGER" && role !== "ADMIN")).map(({ role, label }) => (
             <button key={role} type="button" aria-pressed={activeRole === role}
               onClick={() => { setRoleFilter(role); setPage(1); }}
@@ -453,151 +474,56 @@ function getRoleLabel(role: UserRole) {
           </button>
         </div>
 
-        <div className="mt-8 animate-[fadeIn_0.7s_ease-out] overflow-x-auto rounded-3xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:shadow-xl hover:shadow-slate-900/5">
-          <table className="w-full min-w-[900px] text-left">
-            <thead className="bg-slate-50">
-              <tr>
-                <th className="px-6 py-4 text-sm font-semibold text-slate-600">
-                  Nome
-                </th>
-
-                <th className="px-6 py-4 text-sm font-semibold text-slate-600">
-                  E-mail
-                </th>
-
-                <th className="px-6 py-4 text-sm font-semibold text-slate-600">
-                  Cargo
-                </th>
-
-                <th className="px-6 py-4 text-sm font-semibold text-slate-600">
-                  Status
-                </th>
-
-                <th className="px-6 py-4 text-sm font-semibold text-slate-600">
-                  Criado em
-                </th>
-                <th className="px-6 py-4 text-sm font-semibold text-slate-600">
-                  Ações
-                </th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {data?.users?.map((user) => (
-                <tr
-                  key={user.id}
-                  className="border-t border-slate-100 transition duration-200 hover:bg-slate-50"
-                >
-                  <td className="max-w-[260px] truncate px-6 py-4 font-medium text-slate-800">
+        <div role="table" aria-label="Usuários" className="mt-8 min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div role="row" className="sr-only bg-slate-50 px-5 py-4 text-sm font-semibold text-slate-600 2xl:not-sr-only 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_6rem_6rem_5rem] 2xl:gap-4">
+            {["Nome", "E-mail", "Cargo", "Status", "Criado em", "Ações"].map((label) => <span role="columnheader" key={label}>{label}</span>)}
+          </div>
+          {data?.users?.map((user) => {
+            const inactiveSelf = user.id === loggedUser?.id;
+            const statusClass = user.isActive ? "bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-950 dark:text-green-200" : "bg-red-100 text-red-700 hover:bg-red-200";
+            return (
+              <div key={user.id} role="row" className="grid min-w-0 grid-cols-2 items-start gap-x-3 gap-y-3 border-t border-slate-100 px-4 py-4 first:border-t-0 sm:px-5 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_6rem_6rem_5rem] 2xl:items-center 2xl:gap-4">
+                <div role="cell" className="col-span-2 min-w-0 2xl:col-span-1">
+                  <button type="button" onClick={() => setDetailsUser(user)} className="max-w-full break-words text-left font-semibold text-slate-800 underline decoration-slate-300 underline-offset-4 hover:text-green-700">
                     {user.name}
-                  </td>
-
-                  <td className="max-w-[280px] truncate px-6 py-4 text-slate-600">
-                    {user.email}
-                  </td>
-
-                <td className="px-6 py-4">
-  {isAdmin && canUseGenericRoleChange(user.role) ? (
-    <select
-      value={user.role}
-      onChange={(event) =>
-        handleRoleChange(
-          user.id,
-          event.target.value as UserRole,
-        )
-      }
-      disabled={
-        updateRoleMutation.isPending ||
-        user.id === loggedUser?.id
-      }
-      className={`rounded-xl px-3 py-2 text-sm font-medium outline-none transition focus:ring-4 focus:ring-green-100 disabled:cursor-not-allowed disabled:opacity-50 ${getRoleBadge(
-        user.role,
-      )}`}
-    >
-      <option value="ADMIN">Administrador</option>
-      <option value="CITIZEN">Cidadão</option>
-    </select>
-  ) : (
-    <span
-      className={`rounded-xl px-3 py-2 text-sm font-medium ${getRoleBadge(
-        user.role,
-      )}`}
-    >
-      {getRoleLabel(user.role)}
-    </span>
-  )}
-</td>
-
-      <td className="px-6 py-4">
-  {isAdmin ? (
-    <button
-      type="button"
-      onClick={() =>
-        handleStatusChange(user.id, !user.isActive, user.name)
-      }
-      disabled={
-        updateStatusMutation.isPending ||
-        user.id === loggedUser?.id
-      }
-      className={`rounded-xl px-3 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-        user.isActive
-          ? "bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-950 dark:text-green-200 dark:hover:bg-green-900"
-          : "bg-red-100 text-red-700 hover:bg-red-200"
-      }`}
-    >
-      {user.isActive ? "Ativo" : "Inativo"}
-    </button>
-  ) : (
-    <span
-      className={`rounded-xl px-3 py-2 text-sm font-semibold ${
-        user.isActive
-          ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200"
-          : "bg-red-100 text-red-700"
-      }`}
-    >
-      {user.isActive ? "Ativo" : "Inativo"}
-    </span>
-  )}
-</td>
-
-                  <td className="px-6 py-4 text-slate-600">
-                    {new Date(user.createdAt).toLocaleDateString("pt-BR")}
-                  </td>
-                  <td className="px-6 py-4">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedUser(user);
-                        setEditModalOpen(true);
-                      }}
-                      disabled={user.id === loggedUser?.id}
-                      className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-green-200 hover:bg-green-50 hover:text-green-700 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Editar
+                  </button>
+                </div>
+                <div role="cell" className="col-span-2 min-w-0 break-all text-sm text-slate-600 2xl:col-span-1">{user.email}</div>
+                <div role="cell" className="col-span-2 min-w-0 sm:col-span-1">
+                  {isAdmin && canUseGenericRoleChange(user.role) ? (
+                    <select aria-label={`Cargo de ${user.name}`} value={user.role} onChange={(event) => handleRoleChange(user.id, event.target.value as UserRole)}
+                      disabled={updateRoleMutation.isPending || inactiveSelf}
+                      className={`max-w-full rounded-xl px-3 py-2 text-sm font-medium disabled:opacity-50 ${getRoleBadge(user.role)}`}>
+                      <option value="ADMIN">Administrador</option>
+                      <option value="CITIZEN">Cidadão</option>
+                    </select>
+                  ) : (
+                    <span className={`inline-block max-w-full rounded-xl px-3 py-2 text-sm font-medium leading-snug ${getRoleBadge(user.role)}`}>
+                      {getRoleLabel(user.role)}
+                    </span>
+                  )}
+                </div>
+                <div role="cell">
+                  {isAdmin ? (
+                    <button type="button" aria-label={`Alterar status de ${user.name}`} onClick={() => handleStatusChange(user.id, !user.isActive, user.name)}
+                      disabled={updateStatusMutation.isPending || inactiveSelf} className={`rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-50 ${statusClass}`}>
+                      {user.isActive ? "Ativo" : "Inativo"}
                     </button>
-                    {isAdmin && user.isActive && ["MANAGER", "DEPARTMENT_MANAGER", "EXECUTOR"].includes(user.role) && (
-                      <button type="button" onClick={() => setAdminAction({ user, action: "password" })}
-                        className="ml-2 rounded-xl border px-3 py-2 text-sm font-semibold">Senha temporária</button>
-                    )}
-                    {isAdmin && user.role === "EXECUTOR" && (
-                      <button type="button" onClick={() => setAdminAction({ user, action: "department" })}
-                        className="ml-2 rounded-xl border px-3 py-2 text-sm font-semibold">Vincular secretaria</button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {data?.users?.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-6 py-10 text-center text-sm text-slate-500"
-                  >
-                    Nenhum usuário encontrado.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                  ) : <span className={`inline-block rounded-xl px-3 py-2 text-sm font-semibold ${statusClass}`}>{user.isActive ? "Ativo" : "Inativo"}</span>}
+                </div>
+                <div role="cell" className="self-center text-sm text-slate-600">
+                  <span className="block text-xs 2xl:hidden">Criado em</span>{new Date(user.createdAt).toLocaleDateString("pt-BR")}
+                </div>
+                <div role="cell">
+                  <button type="button" onClick={() => { setSelectedUser(user); setEditModalOpen(true); }} disabled={inactiveSelf}
+                    className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-green-50 disabled:opacity-50">
+                    Editar
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          {data?.users?.length === 0 && <p className="px-5 py-10 text-center text-sm text-slate-500">Nenhum usuário encontrado.</p>}
         </div>
         {pagination && (
           <div className="mt-6 flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:flex-row">

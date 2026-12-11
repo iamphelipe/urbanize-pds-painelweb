@@ -50,14 +50,14 @@ export function AdminUserAccessModal({ user, action, onClose }: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/65 p-4">
-      <section role="dialog" aria-modal="true" aria-labelledby="admin-access-title" className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 text-slate-900">
+    <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/65 p-4">
+      <section role="dialog" aria-modal="true" aria-labelledby="admin-access-title" className="max-h-[calc(100dvh-2rem)] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-6 text-slate-900">
         <h2 id="admin-access-title" className="text-xl font-semibold">{action === "password" ? "Gerar senha temporária" : "Vincular secretaria"}</h2>
         <p>{user.name} · {user.email}</p>
         {generated ? (
           <div className="space-y-3">
             <p>Mostrada uma única vez. Entregue diretamente ao usuário por um canal seguro.</p>
-            <label className="grid gap-1">Senha temporária<input readOnly value={generated.temporaryPassword} className="rounded-xl border p-3 font-mono" /></label>
+            <label className="grid gap-1">Senha temporária<input readOnly value={generated.temporaryPassword} className="w-full min-w-0 rounded-xl border p-3 font-mono" /></label>
             <p>Válida até {new Date(generated.expiresAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} (horário de Brasília).</p>
             <button type="button" className="underline" onClick={async () => {
               try { await navigator.clipboard.writeText(generated.temporaryPassword); setNotice("Senha copiada."); }

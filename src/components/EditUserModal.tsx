@@ -2,7 +2,7 @@
 
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { birthDateMinimum, birthDateSchema, birthDateToday } from "@/validators/birthDateValidator";
 import type { UpdateUserData, User } from "@/types/user";
 
@@ -10,6 +10,7 @@ interface EditUserModalProps {
   open: boolean;
   user: User | null;
   loading?: boolean;
+  accessActions?: ReactNode;
   onClose: () => void;
   onSubmit: (data: UpdateUserData) => Promise<void>;
 }
@@ -33,6 +34,7 @@ export function EditUserModal({
 function EditUserModalContent({
   user,
   loading = false,
+  accessActions,
   onClose,
   onSubmit,
 }: Omit<EditUserModalProps, "open"> & { user: User }) {
@@ -107,11 +109,12 @@ function EditUserModalContent({
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-lg animate-[fadeIn_0.25s_ease-out] rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+        role="dialog" aria-modal="true" aria-labelledby="edit-user-title"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto animate-[fadeIn_0.25s_ease-out] rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
       >
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-slate-800">
+            <h2 id="edit-user-title" className="text-2xl font-bold text-slate-800">
               Editar usuário
             </h2>
 
@@ -200,6 +203,7 @@ function EditUserModalContent({
             </button>
           </div>
         </form>
+        {accessActions}
       </div>
     </div>
   );
