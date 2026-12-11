@@ -182,3 +182,8 @@ export function buildRefreshTokenCookieHeader(
 ) {
   return `${getRefreshTokenCookieName()}=${refreshToken}`;
 }
+
+export const TEMPORARY_PASSWORD_COOKIE = "urbanize_temporary_password";
+export const temporaryPasswordCookieOptions: Partial<ResponseCookie> = {
+  ...getPanelCookieBaseOptions(), sameSite: "strict", maxAge: 10 * 60,
+};

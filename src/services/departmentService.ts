@@ -14,6 +14,8 @@ export async function listDepartments(
 ): Promise<DepartmentsResponse> {
   const searchParams = new URLSearchParams();
 
+  if (params?.municipalityId) searchParams.set("municipalityId", params.municipalityId);
+
   if (params?.page) {
     searchParams.set("page", String(params.page));
   }

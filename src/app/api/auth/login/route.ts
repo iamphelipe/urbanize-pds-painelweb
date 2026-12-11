@@ -5,6 +5,9 @@ import {
   ACCESS_TOKEN_COOKIE_NAME,
   REFRESH_TOKEN_COOKIE_NAME,
   ROLE_COOKIE_NAME,
+  TEMPORARY_PASSWORD_COOKIE,
+  temporaryPasswordCookieOptions,
+  getRefreshTokenClearCookieOptions,
   extractRefreshTokenFromSetCookie,
   getAccessTokenCookieOptions,
   getRefreshTokenCookieOptions,
@@ -48,6 +51,15 @@ export async function POST(request: Request) {
       );
     }
 
+    if (data.passwordChangeRequired === true && typeof data.ticket === "string" && data.ticket.length <= 2048) {
+      const store = await cookies();
+      store.delete(ACCESS_TOKEN_COOKIE_NAME);
+      store.delete(ROLE_COOKIE_NAME);
+      store.set(REFRESH_TOKEN_COOKIE_NAME, "", { ...getRefreshTokenClearCookieOptions(), maxAge: 0 });
+      store.set(TEMPORARY_PASSWORD_COOKIE, data.ticket, temporaryPasswordCookieOptions);
+      return NextResponse.json({ passwordChangeRequired: true }, { headers: { "Cache-Control": "no-store" } });
+    }
+
     if (!isPanelUserRole(data.user?.role)) {
       return NextResponse.json(
         { message: "Você não tem permissão para acessar o painel Urbanize." },
@@ -79,6 +91,7 @@ export async function POST(request: Request) {
     }
 
     const cookieStore = await cookies();
+    cookieStore.set(TEMPORARY_PASSWORD_COOKIE, "", { ...temporaryPasswordCookieOptions, maxAge: 0 });
 
     cookieStore.set(
       ACCESS_TOKEN_COOKIE_NAME,

@@ -84,6 +84,12 @@ export default function LoginPage() {
 
       const response = await login(data);
 
+      if (response.passwordChangeRequired) {
+        useAuthStore.getState().clearAuth();
+        router.replace("/trocar-senha");
+        return;
+      }
+
       if (!isPanelUserRole(response.user.role)) {
         setErrorMessage(
           "Você não tem permissão para acessar o painel Urbanize.",

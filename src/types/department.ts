@@ -24,6 +24,7 @@ export interface DepartmentCounts {
 export interface Department {
   id: string;
   municipalityId: string;
+  municipality?: { id: string; name: string; state: string };
   name: string;
   description: string | null;
   isActive: boolean;
@@ -34,6 +35,7 @@ export interface Department {
 }
 
 export interface CreateDepartmentData {
+  municipalityId?: string;
   name: string;
   description?: string;
   categories?: DepartmentCategoryInput[];
@@ -47,6 +49,7 @@ export interface UpdateDepartmentData {
 }
 
 export interface ListDepartmentsParams {
+  municipalityId?: string;
   page?: number;
   limit?: number;
   search?: string;

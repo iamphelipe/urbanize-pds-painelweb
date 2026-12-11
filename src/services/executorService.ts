@@ -11,6 +11,7 @@ interface ListExecutorsParams {
 }
 
 export interface CreateExecutorData {
+  departmentId?: string;
   name: string;
   email: string;
   password: string;

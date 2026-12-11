@@ -19,12 +19,24 @@ import {
   updateDepartmentStatus,
 } from "@/services/departmentService";
 
+import { useAuthStore } from "@/store/authStore";
+import { listMunicipalities } from "@/services/municipalityService";
+import { CreateExecutorModal } from "@/components/CreateExecutorModal";
 import type { Department, DepartmentCategoryInput } from "@/types/department";
 
 type DepartmentStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
 
 export default function DepartmentsPage() {
   const queryClient = useQueryClient();
+  const isAdmin = useAuthStore((state) => state.user?.role === "ADMIN");
+  const [municipalityId, setMunicipalityId] = useState("");
+  const [municipalitySearch, setMunicipalitySearch] = useState("");
+  const [executorDepartmentId, setExecutorDepartmentId] = useState<string | null>(null);
+  const municipalities = useQuery({
+    queryKey: ["department-municipalities", municipalitySearch],
+    enabled: isAdmin,
+    queryFn: () => listMunicipalities({ limit: 100, status: "ACTIVE", search: municipalitySearch }),
+  });
 
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedDepartment, setSelectedDepartment] =
@@ -59,10 +71,11 @@ export default function DepartmentsPage() {
   }
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["departments", search, page, status],
+    queryKey: ["departments", search, page, status, municipalityId],
     queryFn: () =>
       listDepartments({
         page,
+        municipalityId: isAdmin ? municipalityId || undefined : undefined,
         limit: 10,
         search,
         isActive: status === "ALL" ? undefined : status === "ACTIVE",
@@ -187,6 +200,12 @@ export default function DepartmentsPage() {
 
   return (
     <>
+      {executorDepartmentId && (
+        <CreateExecutorModal key={executorDepartmentId} departmentId={executorDepartmentId} isOpen onClose={() => {
+          setExecutorDepartmentId(null);
+          void queryClient.invalidateQueries({ queryKey: ["departments"] });
+        }} />
+      )}
       <DepartmentModal
         open={modalOpen}
         department={selectedDepartment}
@@ -211,6 +230,7 @@ export default function DepartmentsPage() {
           }
 
           await createDepartmentMutation.mutateAsync({
+            ...(isAdmin && { municipalityId }),
             name: formData.name,
             ...(formData.description && {
               description: formData.description,
@@ -283,12 +303,26 @@ export default function DepartmentsPage() {
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              Cadastre os setores responsáveis pelos serviços municipais.
+              {isAdmin ? "Selecione o município antes de cadastrar uma secretaria." : "Cadastre os setores responsáveis pelos serviços municipais."}
             </p>
           </div>
 
+          {isAdmin && (
+            <div className="grid gap-2">
+              <label className="grid gap-1 text-sm">Buscar município
+                <input value={municipalitySearch} onChange={(event) => setMunicipalitySearch(event.target.value)} className="rounded-xl border px-3 py-2" />
+              </label>
+              <label className="grid gap-1 text-sm">Município
+                <select value={municipalityId} onChange={(event) => { setMunicipalityId(event.target.value); setPage(1); }} className="rounded-xl border px-3 py-2">
+                  <option value="">Todos os municípios</option>
+                  {municipalities.data?.municipalities.map((municipality) => <option key={municipality.id} value={municipality.id}>{municipality.name}/{municipality.state}</option>)}
+                </select>
+              </label>
+            </div>
+          )}
           <button
             type="button"
+            disabled={isAdmin && !municipalityId}
             onClick={() => {
               setSelectedDepartment(null);
               setModalOpen(true);
@@ -388,6 +422,7 @@ export default function DepartmentsPage() {
                 >
                   <td className="px-6 py-4 font-medium text-slate-800">
                     {department.name}
+                    {isAdmin && department.municipality && <p className="text-xs text-slate-500">{department.municipality.name}/{department.municipality.state}</p>}
                   </td>
 
                   <td className="max-w-sm px-6 py-4 text-sm text-slate-600">
@@ -424,7 +459,9 @@ export default function DepartmentsPage() {
                   </td>
 
                   <td className="px-6 py-4">
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      {isAdmin && <button type="button" disabled={!department.isActive} onClick={() => setExecutorDepartmentId(department.id)}
+                        className="rounded-xl border px-3 py-2 text-sm disabled:opacity-50">Cadastrar executor</button>}
                       <button
                         type="button"
                         disabled={

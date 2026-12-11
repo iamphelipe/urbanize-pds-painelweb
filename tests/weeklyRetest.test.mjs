@@ -386,3 +386,35 @@ test("Sinalizações de abuso abre pelo proxy somente para o Admin", () => {
   }
   assert.equal(new URL(visit().headers.get("location")).pathname, "/login");
 });
+
+test("Senha temporária não publica sessão comum e redireciona o painel para a troca", async () => {
+  const { NextRequest, NextResponse } = require("next/server");
+  const authCookies = loadModule("src/lib/authCookies.ts");
+  const stored = new Map();
+  const { POST } = loadModule("src/app/api/auth/login/route.ts", {
+    "@/lib/validateOrigin": { isValidOrigin: async () => true },
+    "next/headers": {
+      cookies: async () => ({
+        set(name, value) { stored.set(name, value); },
+        delete(name) { stored.delete(name); },
+      }),
+    },
+    "next/server": { NextResponse },
+  }, async () => Response.json({ passwordChangeRequired: true, ticket: "limited-token" }));
+
+  const response = await POST(new Request("https://painel.example.test/api/auth/login", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "executor@example.test", password: "example-temp-password" }),
+  }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { passwordChangeRequired: true });
+  assert.equal(stored.get(authCookies.TEMPORARY_PASSWORD_COOKIE), "limited-token");
+  assert.equal(stored.has(authCookies.ACCESS_TOKEN_COOKIE_NAME), false);
+  assert.equal(stored.has(authCookies.ROLE_COOKIE_NAME), false);
+
+  const { proxy } = loadModule("src/proxy.ts");
+  const redirected = proxy(new NextRequest("https://painel.example.test/dashboard/users", {
+    headers: { cookie: `${authCookies.TEMPORARY_PASSWORD_COOKIE}=limited-token` },
+  }));
+  assert.equal(new URL(redirected.headers.get("location")).pathname, "/trocar-senha");
+});
