@@ -5,6 +5,7 @@ import { AdminUserAccessModal } from "@/components/AdminUserAccessModal";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Folder, FolderOpen } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -28,6 +29,17 @@ function canUseGenericRoleChange(role: UserRole) {
   return role === "ADMIN" || role === "CITIZEN";
 }
 
+const roleGroups: { role: UserRole; label: string }[] = [
+  { role: "MANAGER", label: "Gestores" },
+  { role: "DEPARTMENT_MANAGER", label: "Responsáveis de secretaria" },
+  { role: "EXECUTOR", label: "Executores" },
+  { role: "CITIZEN", label: "Cidadãos" },
+  { role: "ADMIN", label: "Administradores" },
+];
+
+const wideUserGrid =
+  "@min-[54rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)_5.5rem_6rem_5rem] @min-[54rem]:gap-x-4";
+
 export default function UsersPage() {
   const queryClient = useQueryClient();
   const loggedUser = useAuthStore((state) => state.user);
@@ -50,15 +62,12 @@ export default function UsersPage() {
   const [errorMessage, setErrorMessage] = useState("");
 
   const [roleFilter, setRoleFilter] = useState<UserRole | null>(null);
-  const activeRole = roleFilter ?? (isAdmin ? "MANAGER" : "DEPARTMENT_MANAGER");
   const [adminAction, setAdminAction] = useState<{ user: User; action: "password" | "department" } | null>(null);
-  const roleGroups: { role: UserRole; label: string }[] = [
-    { role: "MANAGER", label: "Gestores" },
-    { role: "DEPARTMENT_MANAGER", label: "Responsáveis de secretaria" },
-    { role: "EXECUTOR", label: "Executores" },
-    { role: "CITIZEN", label: "Cidadãos" },
-    { role: "ADMIN", label: "Administradores" },
-  ];
+  const visibleRoleGroups = roleGroups.filter(
+    ({ role }) => isAdmin || (role !== "MANAGER" && role !== "ADMIN"),
+  );
+  const currentFolder = visibleRoleGroups.find(({ role }) => role === roleFilter);
+  const activeRole = currentFolder?.role;
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | "ACTIVE" | "INACTIVE"
   >("ALL");
@@ -77,8 +86,9 @@ export default function UsersPage() {
     onConfirm: () => {},
   });
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["users", loggedUser?.id, search, page, activeRole, statusFilter],
+    enabled: Boolean(loggedUser && activeRole),
     queryFn: () =>
       listUsers({
         search,
@@ -162,7 +172,15 @@ export default function UsersPage() {
 
   function handleSearch() {
     setPage(1);
-    setSearch(searchInput);
+    setSearch(searchInput.trim());
+  }
+
+  function openFolder(role: UserRole | null) {
+    setRoleFilter(role);
+    setPage(1);
+    setSearch("");
+    setSearchInput("");
+    setStatusFilter("ALL");
   }
 
 function getRoleLabel(role: UserRole) {
@@ -290,18 +308,6 @@ function getRoleLabel(role: UserRole) {
     }
   }
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <LoadingSpinner label="Carregando usuários" />
-      </div>
-    );
-  }
-
-  if (isError) {
-    return <p className="text-red-600">Erro ao carregar usuários.</p>;
-  }
-
   const pagination = data?.pagination;
 
   return (
@@ -368,7 +374,7 @@ function getRoleLabel(role: UserRole) {
       />
 
       <main className="min-w-0 animate-[fadeIn_0.6s_ease-out]">
-        <div className="rounded-3xl border border-green-100 bg-gradient-to-r from-green-700 to-emerald-600 p-8 text-white shadow-xl shadow-green-900/10">
+        <div className="rounded-3xl border border-green-100 bg-gradient-to-r from-green-700 to-emerald-600 p-5 text-white shadow-xl shadow-green-900/10 sm:p-8">
           <p className="text-sm font-medium text-green-100">
             Gestão de usuários
           </p>
@@ -395,171 +401,201 @@ function getRoleLabel(role: UserRole) {
         )}
 
 
-        {isAdmin && (
-          <div className="mt-6 flex flex-col items-start justify-between gap-4 rounded-3xl border border-green-100 bg-white p-5 shadow-sm transition hover:shadow-lg hover:shadow-green-900/5 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="text-lg font-bold text-slate-800">
-                Cadastrar gestor
-              </h2>
-
-              <p className="mt-1 text-sm text-slate-500">
-                Crie um usuário gestor e vincule-o a uma prefeitura ativa.
-              </p>
+        {!currentFolder ? (
+          <section className="mt-6 min-w-0 space-y-5" aria-labelledby="user-folders">
+            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h2 id="user-folders" className="text-xl font-bold text-slate-800">Perfis de usuários</h2>
+              <p className="mt-1 text-sm text-slate-600">Abra uma pasta para ver e gerenciar os usuários daquele perfil.</p>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setCreateManagerModalOpen(true)}
-              className="rounded-2xl bg-green-700 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-green-700/20 transition-all duration-300 hover:scale-105 hover:bg-green-800 hover:shadow-xl hover:shadow-green-700/30 active:scale-95"
-            >
-              Cadastrar gestor
-            </button>
-          </div>
-        )}
-        {adminAction && (
-          <AdminUserAccessModal {...adminAction} onClose={() => setAdminAction(null)} />
-        )}
-        <nav aria-label="Perfis de usuários" className="mt-6 flex min-w-0 flex-wrap gap-2">
-          {roleGroups.filter(({ role }) => isAdmin || (role !== "MANAGER" && role !== "ADMIN")).map(({ role, label }) => (
-            <button key={role} type="button" aria-pressed={activeRole === role}
-              onClick={() => { setRoleFilter(role); setPage(1); }}
-              className={`rounded-xl border px-4 py-2 text-sm font-semibold ${activeRole === role ? "bg-green-700 text-white" : "bg-white text-slate-700"}`}>
-              {label}
-            </button>
-          ))}
-        </nav>
-        <div className="mt-6 grid animate-[fadeIn_0.5s_ease-out] grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1fr)_auto_auto]">
-          <input
-            aria-label="Buscar por nome ou e-mail"
-            value={searchInput}
-            onChange={(event) => {
-              const value = event.target.value;
-
-              setSearchInput(value);
-
-              if (value.trim() === "") {
-                setPage(1);
-                setSearch("");
-              }
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                handleSearch();
-              }
-            }}
-            placeholder="Buscar por nome ou e-mail..."
-            className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
-          />
-          <select
-            aria-label="Filtrar por status"
-            value={statusFilter}
-            onChange={(event) => {
-              setPage(1);
-              setStatusFilter(
-                event.target.value as "ALL" | "ACTIVE" | "INACTIVE",
-              );
-            }}
-            className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
-          >
-            <option value="ALL">Todos os status</option>
-            <option value="ACTIVE">Ativos</option>
-            <option value="INACTIVE">Inativos</option>
-          </select>
-          <button
-            type="button"
-            onClick={handleSearch}
-            className="rounded-2xl bg-green-700 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-green-700/20 transition-all duration-300 hover:scale-105 hover:bg-green-800 hover:shadow-xl hover:shadow-green-700/30 active:scale-95"
-          >
-            Pesquisar
-          </button>
-        </div>
-
-        <div role="table" aria-label="Usuários" className="mt-8 min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-          <div role="row" className="sr-only bg-slate-50 px-5 py-4 text-sm font-semibold text-slate-600 2xl:not-sr-only 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_6rem_6rem_5rem] 2xl:gap-4">
-            {["Nome", "E-mail", "Cargo", "Status", "Criado em", "Ações"].map((label) => <span role="columnheader" key={label}>{label}</span>)}
-          </div>
-          {data?.users?.map((user) => {
-            const inactiveSelf = user.id === loggedUser?.id;
-            const statusClass = user.isActive ? "bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-950 dark:text-green-200" : "bg-red-100 text-red-700 hover:bg-red-200";
-            return (
-              <div key={user.id} role="row" className="grid min-w-0 grid-cols-2 items-start gap-x-3 gap-y-3 border-t border-slate-100 px-4 py-4 first:border-t-0 sm:px-5 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_6rem_6rem_5rem] 2xl:items-center 2xl:gap-4">
-                <div role="cell" className="col-span-2 min-w-0 2xl:col-span-1">
-                  <button type="button" onClick={() => setDetailsUser(user)} className="max-w-full break-words text-left font-semibold text-slate-800 underline decoration-slate-300 underline-offset-4 hover:text-green-700">
-                    {user.name}
-                  </button>
-                </div>
-                <div role="cell" className="col-span-2 min-w-0 break-all text-sm text-slate-600 2xl:col-span-1">{user.email}</div>
-                <div role="cell" className="col-span-2 min-w-0 sm:col-span-1">
-                  {isAdmin && canUseGenericRoleChange(user.role) ? (
-                    <select aria-label={`Cargo de ${user.name}`} value={user.role} onChange={(event) => handleRoleChange(user.id, event.target.value as UserRole)}
-                      disabled={updateRoleMutation.isPending || inactiveSelf}
-                      className={`max-w-full rounded-xl px-3 py-2 text-sm font-medium disabled:opacity-50 ${getRoleBadge(user.role)}`}>
-                      <option value="ADMIN">Administrador</option>
-                      <option value="CITIZEN">Cidadão</option>
-                    </select>
-                  ) : (
-                    <span className={`inline-block max-w-full rounded-xl px-3 py-2 text-sm font-medium leading-snug ${getRoleBadge(user.role)}`}>
-                      {getRoleLabel(user.role)}
+            <ul className="grid min-w-0 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+              {loggedUser && visibleRoleGroups.map(({ role, label }) => (
+                <li key={role} className="min-w-0">
+                  <button type="button" onClick={() => openFolder(role)}
+                    className="flex h-full w-full min-w-0 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left text-slate-800 shadow-sm hover:border-green-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200">
+                      <Folder aria-hidden="true" size={22} />
                     </span>
-                  )}
+                    <span className="min-w-0">
+                      <span className="block break-words font-semibold">{label}</span>
+                      <span className="text-sm text-slate-600">Ver usuários</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <section className="mt-6 min-w-0 space-y-5" aria-labelledby="user-folder-title">
+            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+              <button type="button" onClick={() => openFolder(null)}
+                className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-green-700 hover:underline dark:text-green-300">
+                <ArrowLeft aria-hidden="true" size={16} /> Todos os perfis
+              </button>
+              <div className="flex min-w-0 flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+                <div className="min-w-0">
+                  <h2 id="user-folder-title" className="flex items-start gap-2 text-xl font-bold text-slate-800">
+                    <FolderOpen aria-hidden="true" className="mt-1 shrink-0" size={21} />
+                    <span className="min-w-0 break-words">{currentFolder.label}</span>
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {activeRole === "MANAGER" && isAdmin
+                      ? "Consulte os gestores ou cadastre um e vincule-o a uma prefeitura ativa."
+                      : "Consulte e gerencie os usuários deste perfil."}
+                  </p>
                 </div>
-                <div role="cell">
-                  {isAdmin ? (
-                    <button type="button" aria-label={`Alterar status de ${user.name}`} onClick={() => handleStatusChange(user.id, !user.isActive, user.name)}
-                      disabled={updateStatusMutation.isPending || inactiveSelf} className={`rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-50 ${statusClass}`}>
-                      {user.isActive ? "Ativo" : "Inativo"}
-                    </button>
-                  ) : <span className={`inline-block rounded-xl px-3 py-2 text-sm font-semibold ${statusClass}`}>{user.isActive ? "Ativo" : "Inativo"}</span>}
+                {activeRole === "MANAGER" && isAdmin && (
+                  <button type="button" onClick={() => setCreateManagerModalOpen(true)}
+                    className="shrink-0 rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800">
+                    Cadastrar gestor
+                  </button>
+                )}
+              </div>
+            </div>
+            <form className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]" onSubmit={(event) => {
+              event.preventDefault();
+              handleSearch();
+            }}>
+              <input
+                aria-label="Buscar por nome ou e-mail"
+                value={searchInput}
+                onChange={(event) => {
+                  const value = event.target.value;
+
+                  setSearchInput(value);
+
+                  if (value.trim() === "") {
+                    setPage(1);
+                    setSearch("");
+                  }
+                }}
+                placeholder="Buscar por nome ou e-mail..."
+                className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
+              />
+              <select
+                aria-label="Filtrar por status"
+                value={statusFilter}
+                onChange={(event) => {
+                  setPage(1);
+                  setStatusFilter(
+                    event.target.value as "ALL" | "ACTIVE" | "INACTIVE",
+                  );
+                }}
+                className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100"
+              >
+                <option value="ALL">Todos os status</option>
+                <option value="ACTIVE">Ativos</option>
+                <option value="INACTIVE">Inativos</option>
+              </select>
+              <button
+                type="submit"
+                className="rounded-2xl bg-green-700 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-green-700/20 transition-all duration-300 hover:scale-105 hover:bg-green-800 hover:shadow-xl hover:shadow-green-700/30 active:scale-95"
+              >
+                Pesquisar
+              </button>
+            </form>
+
+            {isLoading && <LoadingSpinner label="Carregando usuários" />}
+            {isError && (
+              <p role="alert" className="text-red-700 dark:text-red-300">
+                Não foi possível carregar os usuários.{" "}
+                <button type="button" onClick={() => void refetch()} className="underline">Tentar novamente</button>
+              </p>
+            )}
+            {data?.users?.length === 0 && (
+              <p className="rounded-3xl border border-slate-200 bg-white px-5 py-10 text-center text-sm text-slate-600">Nenhum usuário encontrado.</p>
+            )}
+            {Boolean(data?.users?.length) && (
+              <div role="table" aria-label={`Usuários: ${currentFolder.label}`} className="@container min-w-0 rounded-3xl border border-slate-200 bg-white shadow-sm">
+                <div role="row" className={`hidden rounded-t-[23px] bg-slate-50 px-5 py-4 text-sm font-semibold text-slate-600 @min-[54rem]:grid ${wideUserGrid}`}>
+                  {["Nome", "E-mail", "Cargo", "Status", "Criado em", "Ações"].map((label) => <span role="columnheader" key={label}>{label}</span>)}
                 </div>
-                <div role="cell" className="self-center text-sm text-slate-600">
-                  <span className="block text-xs 2xl:hidden">Criado em</span>{new Date(user.createdAt).toLocaleDateString("pt-BR")}
-                </div>
-                <div role="cell">
-                  <button type="button" onClick={() => { setSelectedUser(user); setEditModalOpen(true); }} disabled={inactiveSelf}
-                    className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-green-50 disabled:opacity-50">
-                    Editar
+                {data?.users?.map((user) => {
+                  const inactiveSelf = user.id === loggedUser?.id;
+                  const statusClass = user.isActive ? "bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-950 dark:text-green-200" : "bg-red-100 text-red-700 hover:bg-red-200";
+                  return (
+                    <div key={user.id} role="row" className={`grid min-w-0 grid-cols-2 items-start gap-3 px-4 py-4 not-last:border-b not-last:border-slate-200 sm:px-5 @min-[54rem]:items-center ${wideUserGrid}`}>
+                      <div role="cell" className="col-span-2 min-w-0 @min-[54rem]:col-span-1">
+                        <button type="button" onClick={() => setDetailsUser(user)} className="max-w-full [overflow-wrap:anywhere] text-left font-semibold text-slate-800 underline decoration-slate-300 underline-offset-4 hover:text-green-700">
+                          {user.name}
+                        </button>
+                      </div>
+                      <div role="cell" className="col-span-2 min-w-0 [overflow-wrap:anywhere] text-sm text-slate-600 @min-[54rem]:col-span-1">{user.email}</div>
+                      <div role="cell" className="min-w-0">
+                        {isAdmin && canUseGenericRoleChange(user.role) ? (
+                          <select aria-label={`Cargo de ${user.name}`} value={user.role} onChange={(event) => handleRoleChange(user.id, event.target.value as UserRole)}
+                            disabled={updateRoleMutation.isPending || inactiveSelf}
+                            className={`max-w-full rounded-xl px-3 py-2 text-sm font-medium disabled:opacity-50 ${getRoleBadge(user.role)}`}>
+                            <option value="ADMIN">Administrador</option>
+                            <option value="CITIZEN">Cidadão</option>
+                          </select>
+                        ) : (
+                          <span className={`inline-block max-w-full rounded-xl px-3 py-2 [overflow-wrap:anywhere] text-sm font-medium leading-snug ${getRoleBadge(user.role)}`}>
+                            {getRoleLabel(user.role)}
+                          </span>
+                        )}
+                      </div>
+                      <div role="cell">
+                        {isAdmin ? (
+                          <button type="button" aria-label={`Alterar status de ${user.name}`} onClick={() => handleStatusChange(user.id, !user.isActive, user.name)}
+                            disabled={updateStatusMutation.isPending || inactiveSelf} className={`rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-50 ${statusClass}`}>
+                            {user.isActive ? "Ativo" : "Inativo"}
+                          </button>
+                        ) : <span className={`inline-block rounded-xl px-3 py-2 text-sm font-semibold ${statusClass}`}>{user.isActive ? "Ativo" : "Inativo"}</span>}
+                      </div>
+                      <div role="cell" className="self-center text-sm text-slate-600">
+                        <span className="block text-xs @min-[54rem]:hidden">Criado em</span>{new Date(user.createdAt).toLocaleDateString("pt-BR")}
+                      </div>
+                      <div role="cell">
+                        <button type="button" onClick={() => { setSelectedUser(user); setEditModalOpen(true); }} disabled={inactiveSelf}
+                          className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-green-50 disabled:opacity-50">
+                          Editar
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {pagination && (
+              <div className="mt-6 flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:flex-row">
+                <p className="text-sm text-slate-500">
+                  Página{" "}
+                  <strong className="text-slate-700">{pagination.page}</strong> de{" "}
+                  <strong className="text-slate-700">
+                    {pagination.totalPages}
+                  </strong>{" "}
+                  — {pagination.total} usuários encontrados
+                </p>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPage((oldPage) => Math.max(oldPage - 1, 1))}
+                    disabled={page <= 1}
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Anterior
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPage((oldPage) =>
+                        Math.min(oldPage + 1, pagination.totalPages),
+                      )
+                    }
+                    disabled={page >= pagination.totalPages}
+                    className="rounded-xl bg-green-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Próxima
                   </button>
                 </div>
               </div>
-            );
-          })}
-          {data?.users?.length === 0 && <p className="px-5 py-10 text-center text-sm text-slate-500">Nenhum usuário encontrado.</p>}
-        </div>
-        {pagination && (
-          <div className="mt-6 flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:flex-row">
-            <p className="text-sm text-slate-500">
-              Página{" "}
-              <strong className="text-slate-700">{pagination.page}</strong> de{" "}
-              <strong className="text-slate-700">
-                {pagination.totalPages}
-              </strong>{" "}
-              — {pagination.total} usuários encontrados
-            </p>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setPage((oldPage) => Math.max(oldPage - 1, 1))}
-                disabled={page <= 1}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Anterior
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setPage((oldPage) =>
-                    Math.min(oldPage + 1, pagination.totalPages),
-                  )
-                }
-                disabled={page >= pagination.totalPages}
-                className="rounded-xl bg-green-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
+            )}
+          </section>
+        )}
+        {adminAction && (
+          <AdminUserAccessModal {...adminAction} onClose={() => setAdminAction(null)} />
         )}
       </main>
     </>
