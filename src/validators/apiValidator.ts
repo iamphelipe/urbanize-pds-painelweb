@@ -74,6 +74,8 @@ export const accountReactivationPayloadSchema = z
 
 export const userUpdateSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
+  email: z.string().trim().email("Informe um e-mail válido.").max(180).toLowerCase().optional(),
+  confirmEmailChange: z.literal(true).optional(),
   phone: z
     .string()
     .transform(digits)

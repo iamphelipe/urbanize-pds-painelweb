@@ -7,7 +7,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Folder, FolderOpen } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
 
 import { CreateManagerModal } from "@/components/CreateManagerModal";
@@ -16,7 +16,7 @@ import { listMunicipalities } from "@/services/municipalityService";
 import type { Municipality } from "@/types/municipality";
 
 import { EditUserModal } from "@/components/EditUserModal";
-import type { User } from "@/types/user";
+import type { UpdateUserData, User } from "@/types/user";
 
 import {
   listUsers,
@@ -105,6 +105,7 @@ export default function UsersPage() {
 
   const [roleFilter, setRoleFilter] = useState<UserRole | null>(null);
   const [adminAction, setAdminAction] = useState<{ user: User; action: "password" | "department" } | null>(null);
+  const accessTrigger = useRef<HTMLButtonElement>(null);
   const visibleRoleGroups = roleGroups.filter(
     ({ role }) => isAdmin || (role !== "MANAGER" && role !== "ADMIN"),
   );
@@ -173,12 +174,7 @@ export default function UsersPage() {
       data,
     }: {
       userId: string;
-      data: {
-        name?: string;
-        phone?: string;
-        birthDate?: string;
-        municipalityId?: string | null;
-      };
+      data: UpdateUserData;
     }) => updateUser(userId, data),
 
     onSuccess: () => {
@@ -383,6 +379,8 @@ function getRoleLabel(role: UserRole) {
       <EditUserModal
         open={editModalOpen}
         user={selectedUser}
+        canEditEmail={isAdmin}
+        covered={Boolean(adminAction)}
         loading={updateUserMutation.isPending}
         accessActions={isAdmin && selectedUser && (
           (selectedUser.isActive && ["MANAGER", "DEPARTMENT_MANAGER", "EXECUTOR"].includes(selectedUser.role)) ||
@@ -392,10 +390,10 @@ function getRoleLabel(role: UserRole) {
             <h3 className="text-sm font-semibold text-slate-700">Acesso e vínculo</h3>
             <div className="flex flex-wrap gap-2">
               {selectedUser.isActive && <button type="button" disabled={updateUserMutation.isPending}
-                onClick={() => setAdminAction({ user: selectedUser, action: "password" })}
+                onClick={(event) => { accessTrigger.current = event.currentTarget; setAdminAction({ user: selectedUser, action: "password" }); }}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Senha temporária</button>}
               {selectedUser.role === "EXECUTOR" && <button type="button" disabled={updateUserMutation.isPending}
-                onClick={() => setAdminAction({ user: selectedUser, action: "department" })}
+                onClick={(event) => { accessTrigger.current = event.currentTarget; setAdminAction({ user: selectedUser, action: "department" }); }}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Vincular secretaria</button>}
             </div>
           </section>
@@ -694,7 +692,10 @@ function getRoleLabel(role: UserRole) {
           </section>
         )}
         {adminAction && (
-          <AdminUserAccessModal {...adminAction} onClose={() => setAdminAction(null)} />
+          <AdminUserAccessModal {...adminAction} onClose={() => {
+            setAdminAction(null);
+            requestAnimationFrame(() => accessTrigger.current?.focus());
+          }} />
         )}
       </main>
     </>

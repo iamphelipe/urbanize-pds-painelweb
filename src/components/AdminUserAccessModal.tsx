@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Building2, Check, Clock3, Copy, Eye, EyeOff, KeyRound, ShieldAlert } from "lucide-react";
+import { UserManagementDialog, userDialogButton, userDialogInput, userDialogSecondaryButton } from "@/components/UserManagementDialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { parseClientResponse } from "@/lib/clientResponse";
@@ -13,6 +15,9 @@ export function AdminUserAccessModal({ user, action, onClose }: {
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const formId = useId();
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const [departmentId, setDepartmentId] = useState(user.departmentId ?? "");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -24,6 +29,10 @@ export function AdminUserAccessModal({ user, action, onClose }: {
     enabled: action === "department",
     queryFn: () => listDepartments({ municipalityId: user.municipalityId ?? undefined, isActive: true, limit: 100, search }),
   });
+
+  useEffect(() => {
+    if (generated) copyButton.current?.focus();
+  }, [generated]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,52 +58,85 @@ export function AdminUserAccessModal({ user, action, onClose }: {
     }
   }
 
+  const isPassword = action === "password";
+  const title = isPassword ? (generated ? "Senha temporária gerada" : "Gerar senha temporária") : "Vincular secretaria";
+
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/65 p-4">
-      <section role="dialog" aria-modal="true" aria-labelledby="admin-access-title" className="max-h-[calc(100dvh-2rem)] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-6 text-slate-900">
-        <h2 id="admin-access-title" className="text-xl font-semibold">{action === "password" ? "Gerar senha temporária" : "Vincular secretaria"}</h2>
-        <p>{user.name} · {user.email}</p>
-        {generated ? (
-          <div className="space-y-3">
-            <p>Mostrada uma única vez. Entregue diretamente ao usuário por um canal seguro.</p>
-            <label className="grid gap-1">Senha temporária<input readOnly value={generated.temporaryPassword} className="w-full min-w-0 rounded-xl border p-3 font-mono" /></label>
-            <p>Válida até {new Date(generated.expiresAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} (horário de Brasília).</p>
-            <button type="button" className="underline" onClick={async () => {
-              try { await navigator.clipboard.writeText(generated.temporaryPassword); setNotice("Senha copiada."); }
-              catch { setNotice("Selecione a senha e copie manualmente."); }
-            }}>Copiar senha</button>
-            {notice && <p role="status">{notice}</p>}
-          </div>
-        ) : (
-          <form onSubmit={submit} className="grid gap-3">
-            {action === "password" ? (
-              <p>A senha atual e as sessões do usuário serão invalidadas. Ele terá até 24 horas para entrar no painel e escolher uma nova senha.</p>
-            ) : (
-              <>
-                <label className="grid gap-1">Buscar secretaria
-                  <input value={search} onChange={(event) => { setSearch(event.target.value); setDepartmentId(""); }} className="rounded-xl border p-3" />
-                </label>
-                <label className="grid gap-1">Secretaria de destino
-                  <select required value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className="rounded-xl border p-3">
-                    <option value="">Selecione uma secretaria</option>
-                    {departments.data?.departments.map((department) => <option key={department.id} value={department.id}>
-                      {department.name}{department.municipality ? ` · ${department.municipality.name}/${department.municipality.state}` : ""}
-                    </option>)}
-                  </select>
-                </label>
-                {departments.isPending && <p>Buscando secretarias…</p>}
-                {departments.isError && <p role="alert">Não foi possível carregar as secretarias.</p>}
-                {departments.data?.departments.length === 0 && <p>Nenhuma secretaria ativa encontrada.</p>}
-              </>
-            )}
-            {error && <p role="alert" className="text-red-700">{error}</p>}
-            <button disabled={busy || (action === "department" && !departmentId)} className="rounded-xl bg-green-700 p-3 font-semibold text-white disabled:opacity-60">
-              {busy ? "Salvando…" : action === "password" ? "Gerar senha" : "Salvar vínculo"}
+    <UserManagementDialog title={title}
+      description={isPassword ? "Recupere o acesso deste usuário ao painel." : "Defina a secretaria de atuação deste executor."}
+      icon={isPassword ? KeyRound : Building2} busy={busy} onClose={onClose}
+      footer={
+        <>
+          <button type="button" disabled={busy} onClick={onClose} className={userDialogSecondaryButton}>{generated ? "Fechar" : "Cancelar"}</button>
+          {!generated && (
+            <button type="submit" form={formId} disabled={busy || (!isPassword && !departmentId)} className={userDialogButton}>
+              {busy ? "Salvando…" : isPassword ? "Gerar senha" : "Salvar vínculo"}
             </button>
-          </form>
-        )}
-        <button type="button" disabled={busy} onClick={onClose} className="rounded-xl border px-4 py-2">{generated ? "Fechar" : "Cancelar"}</button>
-      </section>
-    </div>
+          )}
+        </>
+      }>
+      <div className="mb-4 min-w-0 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 [overflow-wrap:anywhere]">
+        <p className="text-sm font-semibold">{user.name}</p>
+        <p className="mt-0.5 text-sm text-slate-600">{user.email}</p>
+      </div>
+      {generated ? (
+        <div className="space-y-4">
+          <p className="flex gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm leading-relaxed text-green-800 dark:border-green-900 dark:bg-green-950/50 dark:text-green-200">
+            <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            Esta senha só fica disponível nesta tela. Entregue-a ao usuário por um canal seguro antes de fechar.
+          </p>
+          <label htmlFor={`${formId}-password`} className="block text-sm font-semibold text-slate-700">Senha temporária</label>
+          <div className="flex flex-wrap gap-2">
+            <div className="relative min-w-0 flex-1 basis-32">
+              <input id={`${formId}-password`} type={showPassword ? "text" : "password"} readOnly autoComplete="off" value={generated.temporaryPassword}
+                className={`${userDialogInput} pr-12 font-mono`} />
+              <button type="button" aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}
+                className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-slate-600 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-green-600">
+                {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+              </button>
+            </div>
+            <button ref={copyButton} type="button" className={userDialogSecondaryButton} onClick={async () => {
+              try { await navigator.clipboard.writeText(generated.temporaryPassword); setNotice("Senha copiada."); }
+              catch { setNotice("Mostre a senha e copie manualmente."); }
+            }}><Copy aria-hidden="true" className="size-4" /> Copiar senha</button>
+          </div>
+          <p className="flex items-start gap-2 text-xs leading-relaxed text-slate-600">
+            <Clock3 aria-hidden="true" className="size-4 shrink-0" />
+            Válida até {new Date(generated.expiresAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })} (horário de Brasília).
+          </p>
+          {notice && <p role="status" className="text-sm font-medium text-slate-700">{notice}</p>}
+        </div>
+      ) : (
+        <form id={formId} onSubmit={submit} className="grid gap-4">
+          {isPassword ? (
+            <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900 dark:border-amber-900 dark:bg-amber-950/55 dark:text-amber-200">
+              <ShieldAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+              <p><strong className="block">Atenção antes de gerar</strong>A senha atual e as sessões serão invalidadas. O usuário terá 24 horas para entrar no painel e escolher uma nova senha.</p>
+            </div>
+          ) : (
+            <>
+              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Buscar secretaria
+                <input value={search} placeholder="Digite o nome da secretaria" disabled={busy}
+                  onChange={(event) => { setSearch(event.target.value); setDepartmentId(""); }} className={userDialogInput} />
+              </label>
+              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Secretaria de destino
+                <select required value={departmentId} disabled={busy || departments.isPending} onChange={(event) => setDepartmentId(event.target.value)}
+                  className={`${userDialogInput} scheme-light dark:scheme-dark`}>
+                  <option value="">Selecione uma secretaria</option>
+                  {departments.data?.departments.map((department) => <option key={department.id} value={department.id}>
+                    {department.name}{department.municipality ? ` · ${department.municipality.name}/${department.municipality.state}` : ""}
+                  </option>)}
+                </select>
+              </label>
+              {departments.isPending && <p className="text-sm text-slate-600">Buscando secretarias…</p>}
+              {departments.isError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">Não foi possível carregar as secretarias.</p>}
+              {departments.data?.departments.length === 0 && <p className="text-sm text-slate-600">Nenhuma secretaria ativa encontrada.</p>}
+            </>
+          )}
+          {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">{error}</p>}
+        </form>
+      )}
+    </UserManagementDialog>
   );
 }

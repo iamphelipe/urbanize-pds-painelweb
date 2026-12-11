@@ -47,6 +47,8 @@ export interface UsersResponse {
 
 export interface UpdateUserData {
   name?: string;
+  email?: string;
+  confirmEmailChange?: true;
   phone?: string;
   birthDate?: string;
   municipalityId?: string | null;
