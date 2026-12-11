@@ -12,6 +12,8 @@ import { ConfirmModal } from "@/components/ConfirmModal";
 
 import { CreateManagerModal } from "@/components/CreateManagerModal";
 import { createManager } from "@/services/userService";
+import { listMunicipalities } from "@/services/municipalityService";
+import type { Municipality } from "@/types/municipality";
 
 import { EditUserModal } from "@/components/EditUserModal";
 import type { User } from "@/types/user";
@@ -40,11 +42,51 @@ const roleGroups: { role: UserRole; label: string }[] = [
 const wideUserGrid =
   "@min-[54rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)_5.5rem_6rem_5rem] @min-[54rem]:gap-x-4";
 
+function FolderCard({ label, description, onOpen }: {
+  label: string;
+  description: string;
+  onOpen: () => void;
+}) {
+  return (
+    <button type="button" onClick={onOpen}
+      className="flex h-full w-full min-w-0 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left text-slate-800 shadow-sm hover:border-green-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200">
+        <Folder aria-hidden="true" size={22} />
+      </span>
+      <span className="min-w-0">
+        <span className="block break-words font-semibold">{label}</span>
+        <span className="text-sm text-slate-600">{description}</span>
+      </span>
+    </button>
+  );
+}
+
 export default function UsersPage() {
   const queryClient = useQueryClient();
   const loggedUser = useAuthStore((state) => state.user);
 
   const isAdmin = loggedUser?.role === "ADMIN";
+  const [municipality, setMunicipality] = useState<Municipality | "unassigned" | null>(null);
+  const [municipalityInput, setMunicipalityInput] = useState("");
+  const [municipalitySearch, setMunicipalitySearch] = useState("");
+  const [municipalityPage, setMunicipalityPage] = useState(1);
+  const atMunicipalities = isAdmin && municipality === null;
+  const selectedMunicipality = municipality === "unassigned" ? null : municipality;
+  const municipalityFolder = isAdmin
+    ? selectedMunicipality?.id ?? (municipality === "unassigned" ? "unassigned" : undefined)
+    : undefined;
+  const municipalityLabel = selectedMunicipality
+    ? `${selectedMunicipality.name} – ${selectedMunicipality.state}`
+    : municipality === "unassigned"
+      ? "Sem município vinculado"
+      : loggedUser?.municipality
+        ? `${loggedUser.municipality.name} – ${loggedUser.municipality.state}`
+        : "Usuários do seu município";
+  const municipalities = useQuery({
+    queryKey: ["municipalities", "users", loggedUser?.id, municipalitySearch, municipalityPage],
+    enabled: atMunicipalities,
+    queryFn: () => listMunicipalities({ page: municipalityPage, limit: 18, search: municipalitySearch }),
+  });
 
   const [page, setPage] = useState(1);
 
@@ -66,7 +108,9 @@ export default function UsersPage() {
   const visibleRoleGroups = roleGroups.filter(
     ({ role }) => isAdmin || (role !== "MANAGER" && role !== "ADMIN"),
   );
-  const currentFolder = visibleRoleGroups.find(({ role }) => role === roleFilter);
+  const currentFolder = atMunicipalities
+    ? undefined
+    : visibleRoleGroups.find(({ role }) => role === roleFilter);
   const activeRole = currentFolder?.role;
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | "ACTIVE" | "INACTIVE"
@@ -87,7 +131,7 @@ export default function UsersPage() {
   });
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["users", loggedUser?.id, search, page, activeRole, statusFilter],
+    queryKey: ["users", loggedUser?.id, municipalityFolder, search, page, activeRole, statusFilter],
     enabled: Boolean(loggedUser && activeRole),
     queryFn: () =>
       listUsers({
@@ -95,6 +139,7 @@ export default function UsersPage() {
         page,
         limit: 10,
         role: activeRole,
+        municipalityFolder,
         isActive:
           statusFilter === "ALL" ? undefined : statusFilter === "ACTIVE",
       }),
@@ -181,6 +226,11 @@ export default function UsersPage() {
     setSearch("");
     setSearchInput("");
     setStatusFilter("ALL");
+  }
+
+  function openMunicipality(value: Municipality | "unassigned" | null) {
+    setMunicipality(value);
+    openFolder(null);
   }
 
 function getRoleLabel(role: UserRole) {
@@ -366,6 +416,7 @@ function getRoleLabel(role: UserRole) {
 
       <CreateManagerModal
         open={createManagerModalOpen}
+        municipality={selectedMunicipality ?? undefined}
         loading={createManagerMutation.isPending}
         onClose={() => setCreateManagerModalOpen(false)}
         onSubmit={async (data) => {
@@ -401,25 +452,75 @@ function getRoleLabel(role: UserRole) {
         )}
 
 
-        {!currentFolder ? (
+        {atMunicipalities ? (
+          <section className="mt-6 min-w-0 space-y-5" aria-labelledby="user-municipalities">
+            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h2 id="user-municipalities" className="text-xl font-bold text-slate-800">Municípios</h2>
+              <p className="mt-1 text-sm text-slate-600">Abra a pasta de um município para ver seus usuários por perfil.</p>
+              <form className="mt-4 flex min-w-0 flex-col gap-2 sm:flex-row" onSubmit={(event) => {
+                event.preventDefault();
+                setMunicipalityPage(1);
+                setMunicipalitySearch(municipalityInput.trim());
+              }}>
+                <input type="search" aria-label="Buscar município" placeholder="Ex.: Aparecida de Goiânia"
+                  maxLength={120} value={municipalityInput} onChange={(event) => {
+                    setMunicipalityInput(event.target.value);
+                    if (!event.target.value.trim()) {
+                      setMunicipalityPage(1);
+                      setMunicipalitySearch("");
+                    }
+                  }}
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-700 placeholder:text-slate-500" />
+                <button className="rounded-xl bg-green-700 px-5 py-3 font-semibold text-white hover:bg-green-800">Pesquisar município</button>
+              </form>
+            </div>
+            {municipalities.isLoading && <LoadingSpinner label="Carregando municípios" />}
+            {municipalities.isError && <p role="alert" className="text-red-700 dark:text-red-300">
+              Não foi possível carregar os municípios.{" "}
+              <button type="button" className="underline" onClick={() => void municipalities.refetch()}>Tentar novamente</button>
+            </p>}
+            {municipalities.data?.municipalities.length === 0 && <p className="text-slate-600">Nenhum município encontrado.</p>}
+            <ul className="grid min-w-0 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+              {municipalities.data?.municipalities.map((city) => (
+                <li key={city.id} className="min-w-0">
+                  <FolderCard label={`${city.name} – ${city.state}`}
+                    description={city.status === "ACTIVE" ? "Ver perfis" : "Município inativo · ver perfis"}
+                    onOpen={() => openMunicipality(city)} />
+                </li>
+              ))}
+            </ul>
+            {municipalities.data && municipalities.data.pagination.totalPages > 1 && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <button type="button" disabled={municipalityPage <= 1} onClick={() => setMunicipalityPage(municipalityPage - 1)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700 disabled:opacity-50">Anterior</button>
+                <span className="px-2 text-slate-600">Página {municipalityPage} de {municipalities.data.pagination.totalPages}</span>
+                <button type="button" disabled={municipalityPage >= municipalities.data.pagination.totalPages} onClick={() => setMunicipalityPage(municipalityPage + 1)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700 disabled:opacity-50">Próxima</button>
+              </div>
+            )}
+            {!municipalitySearch && (
+              <div className="border-t border-slate-200 pt-5">
+                <div className="w-full sm:max-w-md">
+                  <FolderCard label="Sem município vinculado" description="Ver contas sem vínculo com um município cadastrado"
+                    onOpen={() => openMunicipality("unassigned")} />
+                </div>
+              </div>
+            )}
+          </section>
+        ) : !currentFolder ? (
           <section className="mt-6 min-w-0 space-y-5" aria-labelledby="user-folders">
             <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 id="user-folders" className="text-xl font-bold text-slate-800">Perfis de usuários</h2>
-              <p className="mt-1 text-sm text-slate-600">Abra uma pasta para ver e gerenciar os usuários daquele perfil.</p>
+              {isAdmin && <button type="button" onClick={() => openMunicipality(null)}
+                className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-green-700 hover:underline dark:text-green-300">
+                <ArrowLeft aria-hidden="true" size={16} /> Todos os municípios
+              </button>}
+              <h2 id="user-folders" className="text-xl font-bold text-slate-800">{municipalityLabel}</h2>
+              <p className="mt-1 text-sm text-slate-600">Abra uma subpasta para ver os usuários daquele perfil.</p>
             </div>
             <ul className="grid min-w-0 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
               {loggedUser && visibleRoleGroups.map(({ role, label }) => (
                 <li key={role} className="min-w-0">
-                  <button type="button" onClick={() => openFolder(role)}
-                    className="flex h-full w-full min-w-0 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left text-slate-800 shadow-sm hover:border-green-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200">
-                      <Folder aria-hidden="true" size={22} />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block break-words font-semibold">{label}</span>
-                      <span className="text-sm text-slate-600">Ver usuários</span>
-                    </span>
-                  </button>
+                  <FolderCard label={label} description="Ver usuários" onOpen={() => openFolder(role)} />
                 </li>
               ))}
             </ul>
@@ -429,7 +530,7 @@ function getRoleLabel(role: UserRole) {
             <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
               <button type="button" onClick={() => openFolder(null)}
                 className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-green-700 hover:underline dark:text-green-300">
-                <ArrowLeft aria-hidden="true" size={16} /> Todos os perfis
+                <ArrowLeft aria-hidden="true" size={16} /> Perfis de {municipalityLabel}
               </button>
               <div className="flex min-w-0 flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                 <div className="min-w-0">
@@ -438,12 +539,10 @@ function getRoleLabel(role: UserRole) {
                     <span className="min-w-0 break-words">{currentFolder.label}</span>
                   </h2>
                   <p className="mt-1 text-sm text-slate-600">
-                    {activeRole === "MANAGER" && isAdmin
-                      ? "Consulte os gestores ou cadastre um e vincule-o a uma prefeitura ativa."
-                      : "Consulte e gerencie os usuários deste perfil."}
+                    {municipalityLabel}
                   </p>
                 </div>
-                {activeRole === "MANAGER" && isAdmin && (
+                {activeRole === "MANAGER" && isAdmin && selectedMunicipality?.status === "ACTIVE" && (
                   <button type="button" onClick={() => setCreateManagerModalOpen(true)}
                     className="shrink-0 rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800">
                     Cadastrar gestor

@@ -16,6 +16,7 @@ interface ListUsersParams {
   limit?: number;
   search?: string;
   role?: UserRole;
+  municipalityFolder?: string;
   isActive?: boolean;
 }
 
@@ -33,6 +34,9 @@ export async function listUsers(params?: ListUsersParams) {
   if (params?.limit) searchParams.set("limit", String(params.limit));
   if (params?.search) searchParams.set("search", params.search);
   if (params?.role) searchParams.set("role", params.role);
+  if (params?.municipalityFolder) {
+    searchParams.set("municipalityFolder", params.municipalityFolder);
+  }
 
   if (typeof params?.isActive === "boolean") {
     searchParams.set("isActive", String(params.isActive));
@@ -44,9 +48,13 @@ export async function listUsers(params?: ListUsersParams) {
 
   const data = await handleResponse<{
     data: User[];
-    meta?: UsersResponse["meta"];
+    meta?: UsersResponse["meta"] & { municipalityFolder?: string };
     pagination?: UsersResponse["meta"];
   }>(response);
+
+  if (params?.municipalityFolder && data.meta?.municipalityFolder !== params.municipalityFolder) {
+    throw new Error("A API não confirmou o filtro por município.");
+  }
 
   return {
     users: data.data,

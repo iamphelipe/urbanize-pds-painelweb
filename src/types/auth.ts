@@ -17,6 +17,7 @@ export interface User {
   email: string;
   role: UserRole;
   municipalityId: string | null;
+  municipality?: { name: string; state: string } | null;
   departmentId: string | null;
   department: DepartmentSummary | null;
 }

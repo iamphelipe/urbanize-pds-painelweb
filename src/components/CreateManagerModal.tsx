@@ -10,11 +10,12 @@ import { useEffect, useState } from "react";
 import { listMunicipalities } from "@/services/municipalityService";
 import { formatCpf, formatPhone, onlyNumbers } from "@/utils/format";
 
-import type { CreateManagerData } from "@/types/municipality";
+import type { CreateManagerData, Municipality } from "@/types/municipality";
 
 interface CreateManagerModalProps {
   open: boolean;
   loading?: boolean;
+  municipality?: Pick<Municipality, "id" | "name" | "state">;
   onClose: () => void;
   onSubmit: (data: CreateManagerData) => Promise<void>;
 }
@@ -30,6 +31,7 @@ export function CreateManagerModal({
 
 function CreateManagerModalContent({
   loading = false,
+  municipality,
   onClose,
   onSubmit,
 }: Omit<CreateManagerModalProps, "open">) {
@@ -40,7 +42,8 @@ function CreateManagerModalContent({
   const [phone, setPhone] = useState("");
   const [cpf, setCpf] = useState("");
   const [birthDate, setBirthDate] = useState("");
-  const [municipalityId, setMunicipalityId] = useState("");
+  const [pickedMunicipalityId, setMunicipalityId] = useState("");
+  const municipalityId = municipality?.id ?? pickedMunicipalityId;
   const [municipalitySearch, setMunicipalitySearch] = useState("");
   const [debouncedMunicipalitySearch, setDebouncedMunicipalitySearch] =
     useState("");
@@ -72,6 +75,7 @@ function CreateManagerModalContent({
         status: "ACTIVE",
       }),
     staleTime: 30_000,
+    enabled: !municipality,
   });
 
   const municipalities = municipalitiesResponse?.municipalities ?? [];
@@ -379,91 +383,100 @@ function CreateManagerModalContent({
             />
           </div>
 
-          <div className="sm:col-span-2">
-            <label
-              htmlFor="manager-municipality-search"
-              className="mb-1 block text-sm font-semibold text-slate-700"
-            >
-              Buscar prefeitura
-            </label>
-
-            <input
-              id="manager-municipality-search"
-              type="search"
-              value={municipalitySearch}
-              onChange={(event) => {
-                setMunicipalitySearch(event.target.value);
-                setMunicipalityId("");
-              }}
-              disabled={loading}
-              autoComplete="off"
-              placeholder="Digite o município ou a UF"
-              className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100 disabled:opacity-60"
-            />
-
-            <p className="mt-1 text-xs text-slate-400">
-              A busca considera somente prefeituras ativas.
-            </p>
-          </div>
-
-          <div className="sm:col-span-2">
-            <label
-              htmlFor="manager-municipality"
-              className="mb-1 block text-sm font-semibold text-slate-700"
-            >
-              Prefeitura
-            </label>
-
-            <select
-              id="manager-municipality"
-              value={municipalityId}
-              onChange={(event) =>
-                setMunicipalityId(event.target.value)
-              }
-              disabled={
-                loading ||
-                municipalitiesLoading ||
-                municipalitiesError ||
-                municipalities.length === 0
-              }
-              className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <option value="">
-                {municipalitiesLoading
-                  ? "Buscando prefeituras..."
-                  : municipalitiesError
-                    ? "Não foi possível carregar as prefeituras"
-                    : municipalities.length === 0
-                      ? "Nenhuma prefeitura ativa encontrada"
-                      : "Selecione a prefeitura"}
-              </option>
-
-              {municipalities.map((municipality) => (
-                <option
-                  key={municipality.id}
-                  value={municipality.id}
+          {municipality ? (
+            <div className="sm:col-span-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <p className="text-sm font-semibold text-slate-700">Prefeitura</p>
+              <p className="mt-1 text-sm text-slate-700">{municipality.name} – {municipality.state}</p>
+            </div>
+          ) : (
+            <>
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="manager-municipality-search"
+                  className="mb-1 block text-sm font-semibold text-slate-700"
                 >
-                  {municipality.name} - {municipality.state}
-                </option>
-              ))}
-            </select>
+                  Buscar prefeitura
+                </label>
 
-            {municipalitiesError && (
-              <p className="mt-1 text-xs font-medium text-red-600">
-                Não foi possível pesquisar as prefeituras. Tente novamente.
-              </p>
-            )}
+                <input
+                  id="manager-municipality-search"
+                  type="search"
+                  value={municipalitySearch}
+                  onChange={(event) => {
+                    setMunicipalitySearch(event.target.value);
+                    setMunicipalityId("");
+                  }}
+                  disabled={loading}
+                  autoComplete="off"
+                  placeholder="Digite o município ou a UF"
+                  className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100 disabled:opacity-60"
+                />
 
-            {!municipalitiesLoading &&
-              !municipalitiesError &&
-              municipalitiesResponse &&
-              municipalitiesResponse.pagination.total > municipalities.length && (
                 <p className="mt-1 text-xs text-slate-400">
-                  Mostrando até 20 resultados. Digite o nome ou a UF para
-                  refinar a busca.
+                  A busca considera somente prefeituras ativas.
                 </p>
-              )}
-          </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="manager-municipality"
+                  className="mb-1 block text-sm font-semibold text-slate-700"
+                >
+                  Prefeitura
+                </label>
+
+                <select
+                  id="manager-municipality"
+                  value={municipalityId}
+                  onChange={(event) =>
+                    setMunicipalityId(event.target.value)
+                  }
+                  disabled={
+                    loading ||
+                    municipalitiesLoading ||
+                    municipalitiesError ||
+                    municipalities.length === 0
+                  }
+                  className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <option value="">
+                    {municipalitiesLoading
+                      ? "Buscando prefeituras..."
+                      : municipalitiesError
+                        ? "Não foi possível carregar as prefeituras"
+                        : municipalities.length === 0
+                          ? "Nenhuma prefeitura ativa encontrada"
+                          : "Selecione a prefeitura"}
+                  </option>
+
+                  {municipalities.map((municipality) => (
+                    <option
+                      key={municipality.id}
+                      value={municipality.id}
+                    >
+                      {municipality.name} - {municipality.state}
+                    </option>
+                  ))}
+                </select>
+
+                {municipalitiesError && (
+                  <p className="mt-1 text-xs font-medium text-red-600">
+                    Não foi possível pesquisar as prefeituras. Tente novamente.
+                  </p>
+                )}
+
+                {!municipalitiesLoading &&
+                  !municipalitiesError &&
+                  municipalitiesResponse &&
+                  municipalitiesResponse.pagination.total > municipalities.length && (
+                    <p className="mt-1 text-xs text-slate-400">
+                      Mostrando até 20 resultados. Digite o nome ou a UF para
+                      refinar a busca.
+                    </p>
+                  )}
+              </div>
+            </>
+          )}
 
           <div className="sm:col-span-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             A senha inicial não será exibida novamente. Entregue as
