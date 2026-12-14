@@ -11,6 +11,7 @@ import {
   serviceRequestPriorityLabels,
 } from "@/lib/serviceRequestMap";
 import { getServiceRequestsMap } from "@/services/serviceRequestService";
+import { useAuthStore } from "@/store/authStore";
 import type {
   ServiceRequestMapItem,
   ServiceRequestPriority,
@@ -48,6 +49,8 @@ function getCategoryFilterValue(
 }
 
 export default function MapPage() {
+  const user = useAuthStore((state) => state.user);
+  const isDepartmentManager = user?.role === "DEPARTMENT_MANAGER";
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("ALL");
@@ -63,7 +66,8 @@ export default function MapPage() {
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: ["service-requests", "map"],
+    queryKey: ["service-requests", "map", user?.id, user?.role, user?.municipalityId, user?.departmentId],
+    enabled: Boolean(user?.id),
     queryFn: () => getServiceRequestsMap(),
     staleTime: 30_000,
   });
@@ -116,7 +120,7 @@ export default function MapPage() {
           priorityFilter === "ALL" || request.priority === priorityFilter;
 
         const matchesDepartment =
-          departmentFilter === "ALL" ||
+          isDepartmentManager || departmentFilter === "ALL" ||
           (departmentFilter === "UNASSIGNED"
             ? request.departmentId === null
             : request.departmentId === departmentFilter);
@@ -132,6 +136,7 @@ export default function MapPage() {
       allRequests,
       categoryFilter,
       departmentFilter,
+      isDepartmentManager,
       priorityFilter,
       statusFilter,
     ],
@@ -141,7 +146,7 @@ export default function MapPage() {
     statusFilter !== "ALL" ||
     categoryFilter !== "ALL" ||
     priorityFilter !== "ALL" ||
-    departmentFilter !== "ALL";
+    (!isDepartmentManager && departmentFilter !== "ALL");
 
   function clearFilters() {
     setStatusFilter("ALL");
@@ -168,15 +173,16 @@ export default function MapPage() {
             </h1>
 
             <p className="mt-3 max-w-2xl text-sm text-green-50 md:text-base">
-              Visualize onde os problemas urbanos foram registrados e acompanhe
-              a situação de cada atendimento.
+              {isDepartmentManager
+                ? "Visualize no mapa as solicitações vinculadas à sua secretaria."
+                : "Visualize onde os problemas urbanos foram registrados e acompanhe a situação de cada atendimento."}
             </p>
           </div>
         </div>
       </div>
 
       <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className={`grid gap-4 md:grid-cols-2 ${isDepartmentManager ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}>
           <label className="block">
             <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               Status
@@ -247,29 +253,31 @@ export default function MapPage() {
             </select>
           </label>
 
-          <label className="block">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Secretaria
-            </span>
+          {!isDepartmentManager && (
+            <label className="block">
+              <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Secretaria
+              </span>
 
-            <select
-              value={departmentFilter}
-              onChange={(event) => setDepartmentFilter(event.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:focus:ring-green-950"
-            >
-              <option value="ALL">Todas as secretarias</option>
+              <select
+                value={departmentFilter}
+                onChange={(event) => setDepartmentFilter(event.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:focus:ring-green-950"
+              >
+                <option value="ALL">Todas as secretarias</option>
 
-              {hasUnassignedRequests && (
-                <option value="UNASSIGNED">Sem secretaria</option>
-              )}
+                {hasUnassignedRequests && (
+                  <option value="UNASSIGNED">Sem secretaria</option>
+                )}
 
-              {departmentOptions.map((department) => (
-                <option key={department.id} value={department.id}>
-                  {department.name}
-                </option>
-              ))}
-            </select>
-          </label>
+                {departmentOptions.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
 
         <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">

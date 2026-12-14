@@ -236,6 +236,7 @@ export default function DashboardLayout({
         ]
       : role === "DEPARTMENT_MANAGER"
         ? [
+            { label: "Dashboard", href: "/dashboard" },
             {
               label: "Solicitações",
               href: "/dashboard/requests",
@@ -244,6 +245,7 @@ export default function DashboardLayout({
               label: "Atendimento e Suporte",
               href: "/dashboard/support",
             },
+            { label: "Mapa", href: "/dashboard/map" },
             { label: "Executores", href: "/dashboard/executors" },
             { label: "Perfil", href: "/dashboard/profile" },
           ]

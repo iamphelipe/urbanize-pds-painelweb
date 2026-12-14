@@ -40,7 +40,7 @@ test("estrutura: a rota com origem manual mantém as proteções do link externo
   assert.match(buttonSource, /rel="noopener noreferrer"/);
 });
 
-test("estrutura: o proxy mantém o mapa restrito a ADMIN e MANAGER", () => {
+test("estrutura: o proxy permite mapa para admin, gestor e responsável de secretaria", () => {
   const proxySource = readSource("src/proxy.ts");
   const roleBlocks = Object.fromEntries(
     ["ADMIN", "MANAGER", "DEPARTMENT_MANAGER", "EXECUTOR"].map((role) => {
@@ -56,6 +56,6 @@ test("estrutura: o proxy mantém o mapa restrito a ADMIN e MANAGER", () => {
 
   assert.match(roleBlocks.ADMIN, /"\/dashboard\/map"/);
   assert.match(roleBlocks.MANAGER, /"\/dashboard\/map"/);
-  assert.doesNotMatch(roleBlocks.DEPARTMENT_MANAGER, /"\/dashboard\/map"/);
+  assert.match(roleBlocks.DEPARTMENT_MANAGER, /"\/dashboard\/map"/);
   assert.doesNotMatch(roleBlocks.EXECUTOR, /"\/dashboard\/map"/);
 });

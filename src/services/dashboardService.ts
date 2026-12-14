@@ -44,6 +44,19 @@ export interface ManagerDashboardStats {
   };
 }
 
+export interface DepartmentDashboardStats {
+  department: { id: string; name: string };
+  totalRequests: number;
+  forwardedToDepartment: number;
+  assignedToExecutor: number;
+  inProgress: number;
+  waitingDepartmentValidation: number;
+  completed: number;
+  canceled: number;
+  activeExecutors: number;
+  latestRequests: ManagerDashboardStats["latestRequests"];
+}
+
 export interface ExecutorDashboardStats {
   totalAssigned: number;
   teamAssigned: number;
@@ -89,4 +102,12 @@ export async function getExecutorDashboardStats() {
   const response = await fetch("/api/dashboard/executor/stats");
 
   return handleResponse<ExecutorDashboardStats>(response);
+}
+
+export async function getDepartmentDashboardStats() {
+  const response = await fetch("/api/dashboard/department/stats", {
+    cache: "no-store",
+  });
+
+  return handleResponse<DepartmentDashboardStats>(response);
 }

@@ -222,7 +222,7 @@ export default function AssignedRequestsPage() {
                       href={`/dashboard/assigned-requests/${request.id}`}
                       className="flex min-h-12 items-center justify-center rounded-xl bg-green-700 px-4 py-3 text-base font-bold text-white shadow-lg shadow-green-700/20 transition active:scale-[0.98]"
                     >
-                      Concluir com foto
+                      Concluir serviço
                     </Link>
                   )}
 

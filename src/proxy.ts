@@ -41,6 +41,7 @@ const ALLOWED_DASHBOARD_SECTIONS: Record<
   ],
   DEPARTMENT_MANAGER: [
     "/dashboard/requests",
+    "/dashboard/map",
     "/dashboard/executors",
     "/dashboard/support",
     "/dashboard/profile",
@@ -62,7 +63,7 @@ function isDashboardPathAllowed(
   pathname: string,
 ) {
   if (pathname === "/dashboard") {
-    return role !== "DEPARTMENT_MANAGER";
+    return true;
   }
 
   return ALLOWED_DASHBOARD_SECTIONS[role].some((section) =>
@@ -75,9 +76,6 @@ function getDefaultDashboardPath(role: PanelUserRole) {
     return "/dashboard/assigned-requests";
   }
 
-  if (role === "DEPARTMENT_MANAGER") {
-    return "/dashboard/requests";
-  }
 
   return "/dashboard";
 }

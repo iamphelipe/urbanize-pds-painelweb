@@ -17,12 +17,14 @@ import {
   getAdminDashboardStats,
   getManagerDashboardStats,
   getExecutorDashboardStats,
+  getDepartmentDashboardStats,
+  type DepartmentDashboardStats,
   type AdminDashboardStats,
   type ManagerDashboardStats,
   type ExecutorDashboardStats,
 } from "@/services/dashboardService";
 
-type UserRole = "ADMIN" | "MANAGER" | "EXECUTOR";
+type UserRole = "ADMIN" | "MANAGER" | "DEPARTMENT_MANAGER" | "EXECUTOR";
 
 export default function DashboardPage() {
 
@@ -31,17 +33,19 @@ export default function DashboardPage() {
   const role: UserRole | null =
     user?.role === "ADMIN" ||
     user?.role === "MANAGER" ||
-    user?.role === "EXECUTOR"
+    user?.role === "EXECUTOR" ||
+    user?.role === "DEPARTMENT_MANAGER"
       ? user.role
       : null;
 
   const { data, isLoading, isError } = useQuery<
-    AdminDashboardStats | ManagerDashboardStats | ExecutorDashboardStats
+    AdminDashboardStats | ManagerDashboardStats | DepartmentDashboardStats | ExecutorDashboardStats
   >({
-    queryKey: ["dashboard-stats", role],
+    queryKey: ["dashboard-stats", user?.id, role, user?.municipalityId, user?.departmentId],
     queryFn: async () => {
       if (role === "MANAGER") return getManagerDashboardStats();
       if (role === "EXECUTOR") return getExecutorDashboardStats();
+      if (role === "DEPARTMENT_MANAGER") return getDepartmentDashboardStats();
 
       return getAdminDashboardStats();
     },
@@ -174,12 +178,28 @@ export default function DashboardPage() {
     },
   ];
 
+  const department = role === "DEPARTMENT_MANAGER" ? (data as DepartmentDashboardStats) : null;
+  const departmentCards = department
+    ? [
+        { title: "Solicitações", value: department.totalRequests, description: "Total de solicitações da secretaria", icon: "📋" },
+        { title: "Encaminhadas", value: department.forwardedToDepartment, description: "Encaminhadas à secretaria", icon: "📥" },
+        { title: "Atribuídas", value: department.assignedToExecutor, description: "Atribuídas a executores", icon: "📌" },
+        { title: "Em andamento", value: department.inProgress, description: "Em execução pela equipe", icon: "🚧" },
+        { title: "Aguardando validação", value: department.waitingDepartmentValidation, description: "Conclusões aguardando sua revisão", icon: "🔎" },
+        { title: "Concluídas", value: department.completed, description: "Serviços finalizados", icon: "✅" },
+        { title: "Canceladas", value: department.canceled, description: "Solicitações canceladas", icon: "🚫" },
+        { title: "Executores ativos", value: department.activeExecutors, description: "Executores ativos vinculados à secretaria", icon: "👥" },
+      ].map((card) => ({ ...card, color: "from-emerald-50 to-white", text: "text-emerald-700" }))
+    : [];
+
   const cards =
     role === "ADMIN"
       ? adminCards
       : role === "MANAGER"
         ? managerCards
-        : executorCards;
+        : department
+          ? departmentCards
+          : executorCards;
 
   return (
     <main className="animate-[fadeIn_0.6s_ease-out]">
@@ -189,7 +209,7 @@ export default function DashboardPage() {
             ? "Painel administrativo"
             : role === "MANAGER"
               ? "Painel do gestor"
-              : "Painel do executor"}
+              : department?.department.name ?? "Painel do executor"}
         </p>
 
         <h1 className="mt-2 text-3xl font-bold md:text-5xl">
@@ -201,7 +221,9 @@ export default function DashboardPage() {
             ? "Acompanhe os principais indicadores do sistema."
             : role === "MANAGER"
               ? "Acompanhe as solicitações da sua prefeitura em tempo real."
-              : "Acompanhe as solicitações atribuídas a você e atualize o andamento dos serviços."}
+              : department
+                ? "Acompanhe as solicitações e a equipe da sua secretaria."
+                : "Acompanhe as solicitações atribuídas a você e atualize o andamento dos serviços."}
         </p>
       </div>
 
@@ -243,6 +265,15 @@ export default function DashboardPage() {
           </div>
         ))}
       </section>
+
+      {department && (
+        <section className="mt-8">
+          <ManagerLatestRequests
+            requests={department.latestRequests}
+            scopeDescription="Solicitações mais recentes da sua secretaria"
+          />
+        </section>
+      )}
 
       {role === "EXECUTOR" && (
         <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">

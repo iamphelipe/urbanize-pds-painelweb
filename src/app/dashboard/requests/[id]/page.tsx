@@ -27,7 +27,6 @@ import {
   unavailableServiceRequestMessage,
 } from "@/lib/serviceRequestAccess";
 import { CompletionReviewActions } from "@/components/CompletionReviewActions";
-import { DepartmentExecutionActions } from "@/components/DepartmentExecutionActions";
 import { CompletionExecutionDetails } from "@/components/CompletionExecutionDetails";
 
 import { listExecutors } from "@/services/executorService";
@@ -783,7 +782,6 @@ export default function RequestDetailsPage({
         )}
 
         <CompletionReviewActions request={request} />
-        <DepartmentExecutionActions request={request} />
 
         {canManageExecutors && (
           <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

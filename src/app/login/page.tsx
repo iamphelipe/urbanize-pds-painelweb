@@ -114,11 +114,6 @@ export default function LoginPage() {
         return;
       }
 
-      if (response.user.role === "DEPARTMENT_MANAGER") {
-        window.location.replace("/dashboard/requests");
-        return;
-      }
-
       window.location.replace("/dashboard");
     } catch (error) {
       if (error instanceof Error) {

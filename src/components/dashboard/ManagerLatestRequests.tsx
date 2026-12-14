@@ -7,6 +7,7 @@ import {
 } from "@/lib/serviceRequestStatus";
 
 interface ManagerLatestRequestsProps {
+  scopeDescription?: string;
   requests: {
     id: string;
     categoryId: string | null;
@@ -19,6 +20,7 @@ interface ManagerLatestRequestsProps {
 
 export function ManagerLatestRequests({
   requests,
+  scopeDescription = "Solicitações mais recentes registradas no município",
 }: ManagerLatestRequestsProps) {
   return (
     <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -29,7 +31,7 @@ export function ManagerLatestRequests({
           </h2>
 
           <p className="mt-1 text-sm text-slate-500">
-            Solicitações mais recentes registradas no município
+            {scopeDescription}
           </p>
         </div>
 
