@@ -1,4 +1,6 @@
 "use client";
+import { useExecutorCompletionQueue } from "@/components/ExecutorCompletionQueueProvider";
+import { CompletionAlreadyQueuedError } from "@/lib/executorCompletionQueue";
 import { CompletionExecutionDetails } from "@/components/CompletionExecutionDetails";
 
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -26,7 +28,6 @@ import {
 import type { ServiceRequestCompletionStatus } from "@/types/serviceRequest";
 
 import {
-  completeServiceRequest,
   getServiceRequestById,
   getServiceRequestHistory,
   updateServiceRequestStatus,
@@ -114,6 +115,10 @@ function formatHistoryText(text?: string) {
 export default function AssignedRequestDetailsPage({ params }: PageProps) {
   const { id } = use(params);
   const queryClient = useQueryClient();
+  const completionQueue = useExecutorCompletionQueue();
+  const savedCompletion = completionQueue?.entries.find((entry) => entry.requestId === id);
+  const [editingSaved, setEditingSaved] = useState(false);
+  const canFillCompletion = !savedCompletion || (editingSaved && Boolean(savedCompletion.blockedReason));
 
   const [successMessage, setSuccessMessage] = useState("");
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -208,51 +213,33 @@ export default function AssignedRequestDetailsPage({ params }: PageProps) {
   });
 
   const completeMutation = useMutation({
+    networkMode: "always",
     mutationFn: async () => {
       setCompletionError("");
 
+      if (!request || !completionQueue) {
+        throw new Error("Não foi possível identificar o executor para salvar a conclusão.");
+      }
       if (completionPhotos.length > 5) {
         throw new Error("Você pode enviar no máximo 5 fotos.");
       }
 
-      return completeServiceRequest(id, {
+      await completionQueue.enqueue({
+        requestId: id,
+        requestUpdatedAt: request.updatedAt,
         photos: completionPhotos,
         note: completionNote,
       });
     },
-
     onSuccess: () => {
-      setSuccessMessage("Comprovação enviada para validação da Secretaria.");
       setCompletionPhotos([]);
       setCompletionNote("");
-      setCompletionError("");
-
-      queryClient.invalidateQueries({
-        queryKey: ["executor-service-request", id],
-      });
-
-      queryClient.invalidateQueries({
-        queryKey: ["executor-service-request-history", id],
-      });
-
-      queryClient.invalidateQueries({
-        queryKey: ["executor-assigned-requests"],
-      });
-
-      queryClient.invalidateQueries({
-        queryKey: ["dashboard-stats"],
-      });
-
-      setTimeout(() => setSuccessMessage(""), 3000);
+      setEditingSaved(false);
     },
-
     onError: (error) => {
-      if (error instanceof Error) {
-        setCompletionError(error.message);
-        return;
-      }
-
-      setCompletionError("Erro ao concluir serviço.");
+      setCompletionError(error instanceof CompletionAlreadyQueuedError
+        ? error.message
+        : "Não foi possível salvar a conclusão neste navegador. Seus dados continuam nesta tela.");
     },
   });
 
@@ -577,7 +564,28 @@ export default function AssignedRequestDetailsPage({ params }: PageProps) {
             </>
           )}
 
-          {action.nextStatus === "COMPLETED" && (
+          {action.nextStatus === "COMPLETED" && savedCompletion && !canFillCompletion && (
+            <div className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+              {savedCompletion.blockedReason
+                ? `O envio está salvo neste dispositivo, mas não foi aceito: ${savedCompletion.blockedReason}`
+                : "A conclusão está salva neste dispositivo. A solicitação será atualizada após a confirmação do servidor."}
+              {savedCompletion.blockedReason && (
+                <button
+                  type="button"
+                  className="mt-2 block font-semibold underline"
+                  onClick={() => {
+                    setCompletionNote(savedCompletion.note);
+                    setCompletionPhotos(savedCompletion.photos);
+                    setEditingSaved(true);
+                  }}
+                >
+                  Revisar conclusão salva
+                </button>
+              )}
+            </div>
+          )}
+
+          {action.nextStatus === "COMPLETED" && canFillCompletion && (
             <>
               <p className="mt-2 text-sm leading-6 text-slate-500">
                 Fotos da conclusão são opcionais. Se desejar, tire até 5 fotos
@@ -686,7 +694,7 @@ export default function AssignedRequestDetailsPage({ params }: PageProps) {
                   <LoadingSpinner
                     size="sm"
                     tone="light"
-                    label="Concluindo serviço"
+                    label="Salvando conclusão"
                   />
                 ) : (
                   "Concluir serviço"

@@ -79,6 +79,13 @@ interface ForwardServiceRequestData {
 interface CompleteServiceRequestData {
   photos: File[];
   note?: string;
+  sync?: { clientCompletionId: string; completionOwnerId: string; requestUpdatedAt: string };
+}
+
+export class CompletionSendError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+  }
 }
 
 interface ValidateServiceRequestCompletionData {
@@ -368,6 +375,7 @@ export async function getExecutorAssignedRequests(params?: {
 export async function completeServiceRequest(
   id: string,
   data: CompleteServiceRequestData,
+  signal?: AbortSignal,
 ) {
   const formData = new FormData();
 
@@ -379,10 +387,32 @@ export async function completeServiceRequest(
     formData.append("note", data.note.trim());
   }
 
-  const response = await fetch(`/api/service-requests/${id}/complete`, {
+  if (data.sync) {
+    formData.set("clientCompletionId", data.sync.clientCompletionId);
+    formData.set("completionOwnerId", data.sync.completionOwnerId);
+    formData.set("requestUpdatedAt", data.sync.requestUpdatedAt);
+  }
+
+  const response = await fetch(`/api/service-requests/${encodeURIComponent(id)}/complete`, {
     method: "PATCH",
     body: formData,
+    signal,
   });
 
-  return parseClientResponse<unknown>(response, "Erro ao concluir serviço");
+  if (!response.ok) {
+    const body: { message?: unknown } | null = await response.json().catch(() => null);
+    throw new CompletionSendError(
+      typeof body?.message === "string" ? body.message : "Erro ao concluir serviço",
+      response.status,
+    );
+  }
+
+  const result = await parseClientResponse<{ completionId?: string; completion?: { id: string } }>(
+    response, "Erro ao concluir serviço",
+  );
+  if (data.sync && (result?.completionId ?? result?.completion?.id) !== data.sync.clientCompletionId) {
+    throw new CompletionSendError("Não foi possível confirmar o envio com o servidor.", 502);
+  }
+
+  return result;
 }

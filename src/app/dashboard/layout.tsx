@@ -1,5 +1,6 @@
 "use client";
 
+import { ExecutorCompletionQueueProvider } from "@/components/ExecutorCompletionQueueProvider";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 import { useState, useEffect } from "react";
@@ -428,7 +429,11 @@ export default function DashboardLayout({
               </button>
             </div>
           )}
-          {children}
+          {authUser?.role === "EXECUTOR" ? (
+            <ExecutorCompletionQueueProvider key={authUser.id} userId={authUser.id}>
+              {children}
+            </ExecutorCompletionQueueProvider>
+          ) : children}
         </main>
       </div>
     </div>
