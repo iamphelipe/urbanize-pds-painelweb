@@ -287,7 +287,7 @@ export default function MunicipalitiesPage() {
                 </th>
 
                 <th className="px-6 py-4 text-sm font-semibold text-slate-600">
-                  Gestores
+                  Usuários
                 </th>
 
                 <th className="px-6 py-4 text-sm font-semibold text-slate-600">
